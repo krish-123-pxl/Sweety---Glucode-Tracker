@@ -3,4 +3,5 @@ node_modules
 dist
 coverage
 package-lock.json
+/server/src/generated/prisma/
 PRD.md

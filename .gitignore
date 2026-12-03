@@ -1,5 +1,6 @@
 node_modules/
 .npm-cache/
+/server/src/generated/prisma/
 dist/
 coverage/
 .env
