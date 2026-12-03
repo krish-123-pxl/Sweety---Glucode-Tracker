@@ -1,9 +1,18 @@
 import request from 'supertest';
 import express from 'express';
 import { createApp } from '../src/app';
+import { createDatabaseClient } from '../src/db/client';
 import { errorHandler } from '../src/middleware/error-handler';
 
-const app = createApp({ CLIENT_ORIGIN: 'http://localhost:5173' });
+const database = createDatabaseClient('postgresql://localhost/sweety_test');
+const app = createApp(
+  {
+    CLIENT_ORIGIN: 'http://localhost:5173',
+    NODE_ENV: 'test',
+    JWT_SECRET: 'a'.repeat(64),
+  },
+  database,
+);
 
 test('health endpoint responds with service status and security headers', async () => {
   const response = await request(app).get('/api/health');
@@ -58,4 +67,5 @@ test('CORS permits only the configured browser origin', async () => {
   expect(response.headers['access-control-allow-origin']).toBe(
     'http://localhost:5173',
   );
+  expect(response.headers['access-control-allow-credentials']).toBe('true');
 });

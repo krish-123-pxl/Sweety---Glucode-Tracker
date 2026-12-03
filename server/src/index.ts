@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { createApp } from './app';
 import { parseEnvironment } from './config/env';
+import { createDatabaseClient } from './db/client';
 
 const result = (() => {
   try {
@@ -13,7 +14,8 @@ const result = (() => {
   }
 })();
 
-const server = createApp(result).listen(result.PORT, () => {
+const database = createDatabaseClient(result.DATABASE_URL);
+const server = createApp(result, database).listen(result.PORT, () => {
   console.info(`Sweety API listening on port ${result.PORT}`);
 });
 
@@ -26,8 +28,16 @@ function shutdown() {
   const timeout = setTimeout(() => process.exit(1), 10_000);
   timeout.unref();
   server.close(() => {
-    clearTimeout(timeout);
-    process.exit(0);
+    database.$disconnect().then(
+      () => {
+        clearTimeout(timeout);
+        process.exit(0);
+      },
+      () => {
+        console.error('Unable to close the database connection.');
+        process.exit(1);
+      },
+    );
   });
 }
 

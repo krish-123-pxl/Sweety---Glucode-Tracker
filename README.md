@@ -1,13 +1,14 @@
 # Sweety — Blood Glucose Tracker
 
-A blood glucose tracking assessment built in small, reviewable stages. The project includes the client and server scaffold and an initial PostgreSQL schema. Authentication, reading entry, and reports are upcoming features.
+A blood glucose tracking assessment built in small, reviewable stages. The project includes a React client, an Express API, a PostgreSQL schema, and account authentication. Reading entry and reports are upcoming features.
 
 ## Stack and structure
 
-Node.js, Express, TypeScript, PostgreSQL, Prisma ORM, Zod, React, Vite, Tailwind CSS, Jest/Supertest, and Vitest/React Testing Library. npm workspaces share one root lockfile.
+Node.js, Express, TypeScript, PostgreSQL, Prisma ORM, Zod, bcrypt, JWT, React, Vite, Tailwind CSS, Jest/Supertest, and Vitest/React Testing Library. npm workspaces share one root lockfile.
 
 ```text
 server/src/
+  auth/           Authentication routes and session middleware
   config/         Environment validation
   db/             Prisma client factory
   middleware/     Centralized error handling
@@ -20,12 +21,23 @@ client/src/       React UI, API client, and UI tests
 
 ## Local setup
 
-Requires Node.js 22.13+ (Node 24 LTS recommended) and npm 11. From the repository root:
+Requires Node.js 22.13+ (Node 24 LTS recommended) and npm 11. Install dependencies from the repository root and copy the environment examples if the `.env` files are missing.
 
 ```sh
 npm ci
 cp server/.env.example server/.env
 cp client/.env.example client/.env
+```
+
+Follow the PostgreSQL setup below, then generate a signing secret and place it in `server/.env` as `JWT_SECRET`.
+
+```sh
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
+```
+
+Start the API from the repository root.
+
+```sh
 npm run dev:server
 ```
 
@@ -33,14 +45,15 @@ In a second terminal, run `npm run dev:client`, then open <http://localhost:5173
 
 ### Environment
 
-| Variable            | Location | Default / example         | Purpose                                            |
-| ------------------- | -------- | ------------------------- | -------------------------------------------------- |
-| `NODE_ENV`          | server   | `development`             | development, test, or production                   |
-| `PORT`              | server   | `3000`                    | HTTP port, 1–65535                                 |
-| `CLIENT_ORIGIN`     | server   | `http://localhost:5173`   | Required browser origin; no path or trailing slash |
-| `APP_TIMEZONE`      | server   | `Asia/Kolkata`            | Valid IANA application timezone                    |
-| `DATABASE_URL`      | server   | See `server/.env.example` | PostgreSQL connection URL for Prisma migrations    |
-| `VITE_API_BASE_URL` | client   | `/api`                    | API prefix, root-relative or HTTP(S) URL           |
+| Variable            | Location | Default / example         | Purpose                                                   |
+| ------------------- | -------- | ------------------------- | --------------------------------------------------------- |
+| `NODE_ENV`          | server   | `development`             | development, test, or production                          |
+| `PORT`              | server   | `3000`                    | HTTP port, 1–65535                                        |
+| `CLIENT_ORIGIN`     | server   | `http://localhost:5173`   | Required browser origin; no path or trailing slash        |
+| `APP_TIMEZONE`      | server   | `Asia/Kolkata`            | Valid IANA application timezone                           |
+| `DATABASE_URL`      | server   | See `server/.env.example` | Required PostgreSQL URL for the API and migrations        |
+| `JWT_SECRET`        | server   | Generate locally          | Required 32-byte signing key encoded as 64 hex characters |
+| `VITE_API_BASE_URL` | client   | `/api`                    | API prefix, root-relative or HTTP(S) URL                  |
 
 Server configuration is validated before listening. Vite proxies `/api` to port 3000 locally. If changing the backend port, update the Vite proxy too. Client environment variables are public and must never contain secrets. Application timezone will govern calendar-date business rules in later features; it does not change the operating system timezone.
 
@@ -79,15 +92,40 @@ npm run db:validate --workspace server
 
 `npm run format` applies formatting. The server production entry point is `npm start --workspace server` after building. Serve `client/dist` using a static host with `/api` routed to the backend, or configure an absolute API URL before building. `npm run preview --workspace client` previews the frontend build locally.
 
+Run the auth integration suite against a dedicated database with a name ending in `_test`. Create it locally and apply migrations to that database first.
+
+```sh
+export TEST_DATABASE_URL='postgresql://sweety:your-local-password@localhost:5432/sweety_auth_test'
+DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy --workspace server
+npm run test:auth --workspace server
+```
+
+In a separate PowerShell terminal, set `$env:TEST_DATABASE_URL` to the test URL and set `$env:DATABASE_URL = $env:TEST_DATABASE_URL` before running the migration and tests. The suite verifies the target database name and removes only the users it creates. `npm test` runs without a live database.
+
 ## API
 
 `GET /api/health` returns `200` with `{"data":{"status":"ok","service":"sweety-api"}}`. This is a process health check, not a database readiness check. Errors use `{"error":{"code":"...","message":"..."}}`. Unknown routes return 404; malformed JSON returns 400; oversized JSON returns 413; unexpected failures return a generic 500 without internal details.
+
+### Authentication
+
+| Endpoint                  | Request                          | Success                                     |
+| ------------------------- | -------------------------------- | ------------------------------------------- |
+| `POST /api/auth/register` | JSON `name`, `email`, `password` | `201` with the profile and a session cookie |
+| `POST /api/auth/login`    | JSON `email`, `password`         | `200` with the profile and a session cookie |
+| `GET /api/auth/me`        | Session cookie                   | `200` with the signed-in profile            |
+| `POST /api/auth/logout`   | Trusted browser origin           | `204` with a cookie expiration header       |
+
+Profiles contain `id`, `name`, and `email` inside the `data` field. Registration normalizes email and hashes passwords using bcrypt. Passwords must have at least eight characters and fit within bcrypt's 72-byte UTF-8 limit. Registration and login share a limit of 20 attempts per IP per 15 minutes in each API process.
+
+The API puts a one-hour JWT in a host-only `HttpOnly`, `SameSite=Lax` cookie with scope `/api`. It adds `Secure` in production, which requires HTTPS. Use same-site frontend and API URLs, preferably serving the API under `/api` on the frontend origin. Browser requests include credentials and CORS allows the configured `CLIENT_ORIGIN`. Every auth `POST` also checks that `Origin` exactly matches `CLIENT_ORIGIN` as CSRF protection. When calling these endpoints from a command-line client, provide that header and use its cookie handling for session requests.
+
+Sign-out clears the browser cookie. The JWT is stateless, so a previously copied token remains valid until its one-hour expiry. The web app displays a sign-out control when a session exists. The registration and login pages are part of the frontend integration feature.
 
 ## Roadmap and Git workflow
 
 1. Project initialization — complete.
 2. PostgreSQL/Prisma schema and migrations — complete.
-3. Cookie-based authentication and authorization.
+3. Cookie-based authentication and authorization — complete.
 4. Validated, user-owned glucose reading CRUD.
 5. Daily, month-to-date, and previous-calendar-month reports.
 6. Dashboard and frontend integration.
@@ -96,7 +134,7 @@ npm run db:validate --workspace server
 
 Bonus work follows required features in the order defined in the project requirements.
 
-Use feature branches from current `main`, Conventional Commits, and manual pull requests. Stage only intended files. Git ignores actual `.env` files, dependencies, and generated outputs. Authentication is the next feature after the database branch is reviewed and merged.
+Use feature branches from current `main`, Conventional Commits, and manual pull requests. Stage only intended files. Git ignores actual `.env` files, dependencies, and generated outputs. Glucose reading CRUD is the next feature after the authentication branch is reviewed and merged.
 
 No demo credentials exist yet. No real patient data is included. Browser verification and deployment are separate from automated build and test checks.
 
