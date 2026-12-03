@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
+import { ApiError } from '../errors';
 
 export const errorHandler: ErrorRequestHandler = (
   error: unknown,
@@ -8,6 +9,13 @@ export const errorHandler: ErrorRequestHandler = (
 ) => {
   if (res.headersSent) {
     _next(error);
+    return;
+  }
+
+  if (error instanceof ApiError) {
+    res
+      .status(error.status)
+      .json({ error: { code: error.code, message: error.message } });
     return;
   }
 

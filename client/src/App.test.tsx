@@ -7,10 +7,13 @@ afterEach(() => vi.unstubAllGlobals());
 test('shows a loading state followed by a successful service connection', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: { status: 'ok' } }),
-    }),
+    vi
+      .fn()
+      .mockResolvedValue({ status: 401 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: { status: 'ok' } }),
+      }),
   );
   render(<App />);
   expect(screen.getByRole('status')).toHaveTextContent('Connecting');
@@ -20,6 +23,7 @@ test('shows a loading state followed by a successful service connection', async 
 test('offers a working retry after a failed connection', async () => {
   const fetchMock = vi
     .fn()
+    .mockResolvedValue({ status: 401 })
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({
       ok: true,
@@ -29,5 +33,7 @@ test('offers a working retry after a failed connection', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect(await screen.findByText('Service connected')).toBeInTheDocument();
-  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(
+    fetchMock.mock.calls.filter(([url]) => url === '/api/health'),
+  ).toHaveLength(2);
 });

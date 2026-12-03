@@ -20,6 +20,10 @@ const environmentSchema = z.object({
         return false;
       }
     }, 'APP_TIMEZONE must be a supported IANA timezone'),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  JWT_SECRET: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/i, 'JWT_SECRET must be a 32-byte hex string'),
 });
 
 export function parseEnvironment(input: Record<string, string | undefined>) {

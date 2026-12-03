@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getHealth } from './api';
+import { SessionControls } from './SessionControls';
 
 export function App() {
   const [attempt, setAttempt] = useState(0);
@@ -65,8 +66,7 @@ export function App() {
             Getting things ready
           </h2>
           <p className="mt-3 leading-relaxed text-slate-600">
-            Sweety is being built. Accounts, readings, and reports will be
-            available in upcoming updates.
+            Reading entry and reports will be available in a later update.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
             <p role="status" className="text-sm text-slate-600">
@@ -87,6 +87,7 @@ export function App() {
               </button>
             )}
           </div>
+          {status === 'online' && <SessionControls />}
         </section>
       </main>
       <footer className="mx-auto max-w-5xl px-6 pb-8 text-sm text-slate-500">
