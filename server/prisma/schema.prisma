@@ -1,0 +1,47 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TimeSlot {
+  MORNING_FASTING
+  AFTER_BREAKFAST
+  AFTER_LUNCH
+  AFTER_DINNER
+
+  @@map("glucose_time_slot")
+}
+
+model User {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  email        String           @unique
+  passwordHash String           @map("password_hash")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  readings     GlucoseReading[]
+
+  @@map("users")
+}
+
+model GlucoseReading {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  readingDate  DateTime @map("reading_date") @db.Date
+  timeSlot     TimeSlot @map("time_slot")
+  glucoseValue Int      @map("glucose_value")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The migration adds a CHECK constraint on glucose_value (40–600 mg/dl).
+  // The first two index columns also support user-scoped date range reports.
+  @@unique([userId, readingDate, timeSlot])
+  @@map("glucose_readings")
+}
