@@ -1,6 +1,6 @@
 # Sweety — Blood Glucose Tracker
 
-A blood glucose tracking assessment built in small, reviewable stages. The project includes a React client, an Express API, a PostgreSQL schema, and account authentication. Reading entry and reports are upcoming features.
+A blood glucose tracking assessment built in small, reviewable stages. The Express API supports account authentication and managing glucose readings. The React dashboard and reports are upcoming features.
 
 ## Stack and structure
 
@@ -12,6 +12,7 @@ server/src/
   config/         Environment validation
   db/             Prisma client factory
   middleware/     Centralized error handling
+  readings/       User-owned glucose readings and validation
   app.ts          Express application factory
   index.ts        Startup and graceful shutdown
 server/tests/     HTTP and configuration tests
@@ -92,12 +93,13 @@ npm run db:validate --workspace server
 
 `npm run format` applies formatting. The server production entry point is `npm start --workspace server` after building. Serve `client/dist` using a static host with `/api` routed to the backend, or configure an absolute API URL before building. `npm run preview --workspace client` previews the frontend build locally.
 
-Run the auth integration suite against a dedicated database with a name ending in `_test`. Create it locally and apply migrations to that database first.
+Run the authentication and readings integration suites against a dedicated database with a name ending in `_test`. Create it locally and apply migrations to that database first.
 
 ```sh
 export TEST_DATABASE_URL='postgresql://sweety:your-local-password@localhost:5432/sweety_auth_test'
 DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy --workspace server
 npm run test:auth --workspace server
+npm run test:readings --workspace server
 ```
 
 In a separate PowerShell terminal, set `$env:TEST_DATABASE_URL` to the test URL and set `$env:DATABASE_URL = $env:TEST_DATABASE_URL` before running the migration and tests. The suite verifies the target database name and removes only the users it creates. `npm test` runs without a live database.
@@ -121,12 +123,32 @@ The API puts a one-hour JWT in a host-only `HttpOnly`, `SameSite=Lax` cookie wit
 
 Sign-out clears the browser cookie. The JWT is stateless, so a previously copied token remains valid until its one-hour expiry. The web app displays a sign-out control when a session exists. The registration and login pages are part of the frontend integration feature.
 
+### Glucose readings
+
+All routes require the session cookie. For writes, send the configured `CLIENT_ORIGIN` as the `Origin` header. Create and update requests take three fields.
+
+```json
+{ "readingDate": "2024-02-29", "timeSlot": "AFTER_LUNCH", "glucoseValue": 115 }
+```
+
+| Method and path            | Success                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `POST /api/readings`       | `201` with the created reading                                                               |
+| `GET /api/readings`        | `200` with the signed-in user's readings, newest date first and slots in chronological order |
+| `GET /api/readings/:id`    | `200` with one reading                                                                       |
+| `PUT /api/readings/:id`    | `200` with the updated reading. Supply all three fields.                                     |
+| `DELETE /api/readings/:id` | `204`                                                                                        |
+
+Reading dates use `YYYY-MM-DD` and may extend through today in `APP_TIMEZONE` (default `Asia/Kolkata`). Glucose values are JSON integers from 40 through 600 mg/dl. The available slots are `MORNING_FASTING`, `AFTER_BREAKFAST`, `AFTER_LUNCH`, and `AFTER_DINNER`.
+
+Successful reads and writes with a body use the `data` field. Invalid input returns `400`. A reading belonging to another user returns the same `404` as a missing reading. Slot conflicts return `409`. When the target date already has four other readings, the response gives the daily-limit message. Editing an existing reading excludes that reading from the count.
+
 ## Roadmap and Git workflow
 
 1. Project initialization — complete.
 2. PostgreSQL/Prisma schema and migrations — complete.
 3. Cookie-based authentication and authorization — complete.
-4. Validated, user-owned glucose reading CRUD.
+4. Validated, user-owned glucose reading CRUD — implemented.
 5. Daily, month-to-date, and previous-calendar-month reports.
 6. Dashboard and frontend integration.
 7. Isolated PostgreSQL tests and repeatable demo seed data.
@@ -134,7 +156,7 @@ Sign-out clears the browser cookie. The JWT is stateless, so a previously copied
 
 Bonus work follows required features in the order defined in the project requirements.
 
-Use feature branches from current `main`, Conventional Commits, and manual pull requests. Stage only intended files. Git ignores actual `.env` files, dependencies, and generated outputs. Glucose reading CRUD is the next feature after the authentication branch is reviewed and merged.
+Use feature branches from current `main`, Conventional Commits, and manual pull requests. Stage only intended files. Git ignores actual `.env` files, dependencies, and generated outputs. Reports are the next feature after the readings branch is reviewed and merged.
 
 No demo credentials exist yet. No real patient data is included. Browser verification and deployment are separate from automated build and test checks.
 

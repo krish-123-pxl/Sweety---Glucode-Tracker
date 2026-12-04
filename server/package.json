@@ -14,6 +14,8 @@
     "test": "jest --runInBand",
     "pretest:auth": "npm run db:generate",
     "test:auth": "jest --runInBand --testMatch **/tests/auth.integration.ts",
+    "pretest:readings": "npm run db:generate",
+    "test:readings": "jest --runInBand --testMatch **/tests/readings.integration.ts",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",

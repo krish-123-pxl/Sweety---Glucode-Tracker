@@ -6,7 +6,7 @@ import type { Environment } from '../config/env';
 import { ApiError } from '../errors';
 import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import { requireTrustedOrigin } from '../middleware/trusted-origin';
-import { createSession } from './session';
+import type { createSession } from './session';
 
 const passwordWorkFactor = 12;
 // Compare unknown users against a fixed bcrypt digest at the same cost as real users.
@@ -35,7 +35,7 @@ const profileFields = {
   email: true,
 } satisfies Prisma.UserSelect;
 
-export type AuthDatabase = Pick<PrismaClient, 'user'>;
+type AuthDatabase = Pick<PrismaClient, 'user'>;
 
 function parseInput<T>(schema: z.ZodType<T>, body: unknown): T {
   const result = schema.safeParse(body);
@@ -50,12 +50,12 @@ function parseInput<T>(schema: z.ZodType<T>, body: unknown): T {
 }
 
 export function createAuthRouter(
-  config: Pick<Environment, 'CLIENT_ORIGIN' | 'JWT_SECRET' | 'NODE_ENV'>,
+  config: Pick<Environment, 'CLIENT_ORIGIN'>,
   database: AuthDatabase,
+  session: ReturnType<typeof createSession>,
 ) {
   const router = Router();
   const originGuard = requireTrustedOrigin(config.CLIENT_ORIGIN);
-  const session = createSession(config);
   const limitAttempts = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 20,
