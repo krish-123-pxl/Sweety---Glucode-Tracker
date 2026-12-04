@@ -3,52 +3,18 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { createApp } from '../src/app';
-import { createDatabaseClient } from '../src/db/client';
+import { useTestDatabase } from './test-database';
 
-const databaseUrl = process.env.TEST_DATABASE_URL;
-if (
-  !databaseUrl ||
-  !/^\/[a-z0-9_]+_test$/i.test(new URL(databaseUrl).pathname)
-) {
-  throw new Error(
-    'Set TEST_DATABASE_URL to a dedicated PostgreSQL database ending in _test.',
-  );
-}
-
-const database = createDatabaseClient(databaseUrl);
+const { database, emailFor, verifyTestDatabase } = useTestDatabase('auth');
+beforeAll(verifyTestDatabase);
 const config = {
   CLIENT_ORIGIN: 'http://localhost:5173',
+  APP_TIMEZONE: 'Asia/Kolkata',
   NODE_ENV: 'test',
   JWT_SECRET: 'a'.repeat(64),
 } as const;
 const app = createApp(config, database);
-const runPrefix = `auth-${randomUUID()}-`;
 const password = 'Test password!';
-const emailFor = (suffix: string) => `${runPrefix}${suffix}@example.test`;
-let verifiedTestDatabase = false;
-
-beforeAll(async () => {
-  const [target] = await database.$queryRaw<
-    { name: string }[]
-  >`SELECT current_database() AS name`;
-  if (!target?.name.endsWith('_test'))
-    throw new Error(
-      'Authentication tests require the dedicated test database.',
-    );
-  verifiedTestDatabase = true;
-});
-
-afterAll(async () => {
-  try {
-    if (verifiedTestDatabase) {
-      await database.user.deleteMany({
-        where: { email: { startsWith: runPrefix } },
-      });
-    }
-  } finally {
-    await database.$disconnect();
-  }
-});
 
 test('registers with a hash, returns only the profile, and clears the cookie on logout', async () => {
   const agent = request.agent(app);

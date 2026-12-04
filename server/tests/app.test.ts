@@ -8,6 +8,7 @@ const database = createDatabaseClient('postgresql://localhost/sweety_test');
 const app = createApp(
   {
     CLIENT_ORIGIN: 'http://localhost:5173',
+    APP_TIMEZONE: 'Asia/Kolkata',
     NODE_ENV: 'test',
     JWT_SECRET: 'a'.repeat(64),
   },
