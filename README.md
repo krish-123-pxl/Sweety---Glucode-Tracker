@@ -180,7 +180,9 @@ Use feature branches from current `main`, Conventional Commits, and manual pull 
 
 Reading dates are calendar dates in the configured application timezone. A missing reading contributes nothing to the report count or average. The previous-month report always covers the full preceding calendar month, including when the selected date is in January.
 
-Planned improvements include paginated reading history for longer logs and charts for comparing readings across dates.
+Reading history supports `GET /api/readings?page=1&limit=20`. Both parameters accept positive integers. The default page size is 20 and the maximum is 100. The response contains the usual `data` array and a `pagination` object with `page`, `limit`, `total`, and `totalPages`. Requests beyond the last page return the last available page. An empty history returns page 1 with zero total pages.
+
+A planned improvement is charting glucose readings across dates.
 
 ### Demo data
 

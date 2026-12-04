@@ -70,7 +70,17 @@ test('registration opens the dashboard, reading changes refresh history, and log
       rows = [{ id: 'reading-1', ...JSON.parse(String(options.body)) }];
       return json(rows[0]);
     }
-    return json(rows);
+    return new Response(
+      JSON.stringify({
+        data: rows,
+        pagination: {
+          page: 1,
+          limit: 20,
+          total: rows.length,
+          totalPages: rows.length ? 1 : 0,
+        },
+      }),
+    );
   });
   vi.stubGlobal('fetch', fetchMock);
   render(<App />);
@@ -117,6 +127,38 @@ test('registration opens the dashboard, reading changes refresh history, and log
     await screen.findByRole('heading', { name: 'Sign in to Sweety' }),
   ).toBeVisible();
   expect(screen.queryByText('Glucose dashboard')).toBeNull();
+});
+
+test('moves between reading history pages', async () => {
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('/auth/me')) return json(profile);
+    if (url.includes('/reports/')) return json(null);
+    const page = Number(
+      new URL(url, 'http://localhost').searchParams.get('page'),
+    );
+    return new Response(
+      JSON.stringify({
+        data: [
+          {
+            id: String(page),
+            readingDate: '2024-02-01',
+            timeSlot: 'AFTER_LUNCH',
+            glucoseValue: 100 + page,
+          },
+        ],
+        pagination: { page, totalPages: 2, limit: 20, total: 21 },
+      }),
+    );
+  });
+  render(<App />);
+  expect(
+    await screen.findByRole('button', { name: 'Previous' }),
+  ).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(await screen.findByText('102 mg/dL')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+  expect(await screen.findByText('101 mg/dL')).toBeVisible();
 });
 
 test('expired sessions hide private data and return to login', async () => {

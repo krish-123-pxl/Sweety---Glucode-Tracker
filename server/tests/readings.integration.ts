@@ -17,6 +17,10 @@ const app = createApp(
 const owner = request.agent(app);
 const other = request.agent(app);
 const base = '/api/readings';
+const emptyPage = {
+  data: [],
+  pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+};
 const input = {
   readingDate: '2024-02-29',
   timeSlot: 'AFTER_LUNCH',
@@ -45,7 +49,7 @@ afterEach(async () => {
 });
 
 test('creates, lists in calendar and slot order, retrieves, edits and deletes a reading', async () => {
-  await owner.get(base).expect(200, { data: [] });
+  await owner.get(base).expect(200, emptyPage);
   const { body } = await add().expect(201);
   expect(body.data).toMatchObject(input);
   const path = `${base}/${body.data.id}`;
@@ -59,6 +63,15 @@ test('creates, lists in calendar and slot order, retrieves, edits and deletes a 
     201,
   );
   const history = await owner.get(base).expect(200);
+  const first = await owner.get(base + '?page=1&limit=2').expect(200);
+  expect(first.body).toEqual({
+    data: [nextDay.body.data, morning.body.data],
+    pagination: { page: 1, limit: 2, total: 3, totalPages: 2 },
+  });
+  await owner.get(base + '?page=99&limit=2').expect(200, {
+    data: [body.data],
+    pagination: { page: 2, limit: 2, total: 3, totalPages: 2 },
+  });
   expect(history.headers['cache-control']).toBe('no-store');
   expect(history.body.data).toEqual([
     nextDay.body.data,
@@ -81,10 +94,17 @@ test('creates, lists in calendar and slot order, retrieves, edits and deletes a 
   await owner.get(path).expect(404);
 });
 
+test.each(['page=0', 'page=1.5', 'limit=101', 'limit=-1', 'page=1&page=2'])(
+  'rejects invalid pagination %s',
+  async (query) => {
+    await owner.get(base + '?' + query).expect(400);
+  },
+);
+
 test('scopes every operation to the session owner and rejects a supplied userId', async () => {
   const { body } = await add().expect(201);
   const path = `${base}/${body.data.id}`;
-  await other.get(base).expect(200, { data: [] });
+  await other.get(base).expect(200, emptyPage);
   await other
     .post(base)
     .set('Origin', origin)

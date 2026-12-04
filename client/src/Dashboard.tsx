@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { requestData, sendData, RequestError, errorMessage } from './api';
+import {
+  requestData,
+  requestEnvelope,
+  sendData,
+  RequestError,
+  errorMessage,
+} from './api';
 import {
   displayDate,
   periods,
@@ -11,7 +17,12 @@ import {
 } from './readings';
 import { ReadingForm, type ReadingInput } from './ReadingForm';
 
-function useResource<T>(path: string, revision: number, onExpired: () => void) {
+function useResource<T>(
+  path: string,
+  revision: number,
+  onExpired: () => void,
+  load = requestData<T>,
+) {
   const [attempt, retry] = useState(0);
   const key = JSON.stringify([path, revision, attempt]);
   const [result, setResult] = useState<{
@@ -21,7 +32,7 @@ function useResource<T>(path: string, revision: number, onExpired: () => void) {
   }>();
   useEffect(() => {
     const controller = new AbortController();
-    requestData<T>(path, {
+    load(path, {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
     })
       .then((data) => {
@@ -33,7 +44,7 @@ function useResource<T>(path: string, revision: number, onExpired: () => void) {
         else setResult({ key, error: errorMessage(error) });
       });
     return () => controller.abort();
-  }, [path, key, onExpired]);
+  }, [path, key, onExpired, load]);
   return {
     data: result?.key === key ? result.data : undefined,
     error: result?.key === key ? result.error : undefined,
@@ -150,7 +161,11 @@ export function Dashboard({
 }) {
   const [date, setDate] = useState(today);
   const [revision, refresh] = useState(0);
-  const history = useResource<Reading[]>('/readings', revision, onExpired);
+  const [page, setPage] = useState(1);
+  const history = useResource<{
+    data: Reading[];
+    pagination: { page: number; totalPages: number; total: number };
+  }>(`/readings?page=${page}&limit=20`, revision, onExpired, requestEnvelope);
   const [editing, setEditing] = useState<Reading | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -225,11 +240,11 @@ export function Dashboard({
           </p>
         ) : !history.data ? (
           <p role="status">Loading readings…</p>
-        ) : !history.data.length ? (
+        ) : !history.data.data.length ? (
           <p className="empty">Your saved readings will appear here.</p>
         ) : (
           <ul>
-            {history.data.map((row) => (
+            {history.data.data.map((row) => (
               <li key={row.id}>
                 <div>
                   <strong>{displayDate(row.readingDate)}</strong>
@@ -267,6 +282,30 @@ export function Dashboard({
               </li>
             ))}
           </ul>
+        )}
+        {history.data && history.data.pagination.totalPages > 1 && (
+          <nav className="actions" aria-label="Reading history pages">
+            <button
+              disabled={busy || history.data.pagination.page === 1}
+              onClick={() => setPage(history.data!.pagination.page - 1)}
+            >
+              Previous
+            </button>
+            <span>
+              Page {history.data.pagination.page} of{' '}
+              {history.data.pagination.totalPages}
+            </span>
+            <button
+              disabled={
+                busy ||
+                history.data.pagination.page ===
+                  history.data.pagination.totalPages
+              }
+              onClick={() => setPage(history.data!.pagination.page + 1)}
+            >
+              Next
+            </button>
+          </nav>
         )}
       </section>
     </main>

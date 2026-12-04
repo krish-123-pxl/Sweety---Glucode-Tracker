@@ -10,7 +10,27 @@ import {
 import { requireTrustedOrigin } from '../middleware/trusted-origin';
 import { parseReading, parseReadingId } from './validation';
 
-type ReadingsDatabase = Pick<PrismaClient, 'glucoseReading'>;
+type ReadingsDatabase = Pick<PrismaClient, 'glucoseReading' | '$transaction'>;
+
+function positiveInteger(
+  value: unknown,
+  fallback: number,
+  max: number,
+  name: string,
+) {
+  if (value === undefined) return fallback;
+  if (
+    typeof value !== 'string' ||
+    !/^[1-9]\d*$/.test(value) ||
+    Number(value) > max
+  )
+    throw new ApiError(
+      400,
+      'INVALID_PAGINATION',
+      `Enter a ${name} between 1 and ${max}.`,
+    );
+  return Number(value);
+}
 type SessionResponse = Response<unknown, { userId: string }>;
 const slotPhrases: Record<TimeSlot, string> = {
   MORNING_FASTING: 'a Morning fasting',
@@ -94,12 +114,34 @@ export function createReadingsRouter(
     next();
   });
 
-  router.get('/', async (_req, res: SessionResponse) => {
-    const readings = await database.glucoseReading.findMany({
-      where: { userId: res.locals.userId },
-      orderBy: [{ readingDate: 'desc' }, { timeSlot: 'asc' }],
-    });
-    res.json({ data: readings.map(serializeReading) });
+  router.get('/', async (req, res: SessionResponse) => {
+    const requested = positiveInteger(
+      req.query.page,
+      1,
+      Number.MAX_SAFE_INTEGER,
+      'page',
+    );
+    const limit = positiveInteger(req.query.limit, 20, 100, 'limit');
+    const where = { userId: res.locals.userId };
+    const result = await database.$transaction(
+      async (tx) => {
+        const total = await tx.glucoseReading.count({ where });
+        const totalPages = Math.ceil(total / limit);
+        const page = Math.min(requested, Math.max(1, totalPages));
+        const rows = await tx.glucoseReading.findMany({
+          where,
+          orderBy: [{ readingDate: 'desc' }, { timeSlot: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        });
+        return {
+          data: rows.map(serializeReading),
+          pagination: { page, limit, total, totalPages },
+        };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+    res.json(result);
   });
 
   router.get('/:id', async (req, res: SessionResponse) => {
