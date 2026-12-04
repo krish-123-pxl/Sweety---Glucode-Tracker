@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { TimeSlot } from '../generated/prisma/enums';
 import { ApiError } from '../errors';
+import { calendarDateSchema } from '../calendar-date';
 
 const valueMessage = 'Value must be between 40 and 600 mg/dl.';
-const dateMessage = 'Please enter a valid date in YYYY-MM-DD format.';
 const readingSchema = z.strictObject({
   glucoseValue: z
     .number({
@@ -15,9 +15,7 @@ const readingSchema = z.strictObject({
     .int(valueMessage)
     .min(40, valueMessage)
     .max(600, valueMessage),
-  readingDate: z.iso
-    .date({ error: dateMessage })
-    .refine((date) => !date.startsWith('0000'), dateMessage),
+  readingDate: calendarDateSchema,
   timeSlot: z.enum(TimeSlot, { error: 'Please select a valid time slot.' }),
 });
 
