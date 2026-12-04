@@ -8,6 +8,48 @@ function apiFetch(path: string, options?: RequestInit) {
   });
 }
 
+export class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function requestData<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await apiFetch(path, {
+    signal: AbortSignal.timeout(15000),
+    ...options,
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new RequestError(
+      response.status,
+      body?.error?.message || 'The request failed. Please try again.',
+    );
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()).data;
+}
+
+export function sendData(method: string, data: unknown): RequestInit {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  };
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof RequestError
+    ? error.message
+    : 'Could not reach the service. Please try again.';
+}
+
 const profileSchema = z.object({
   data: z.object({ id: z.uuid(), name: z.string(), email: z.email() }),
 });

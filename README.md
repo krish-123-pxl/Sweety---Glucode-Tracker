@@ -1,6 +1,6 @@
 # Sweety — Blood Glucose Tracker
 
-A blood glucose tracking assessment built in small, reviewable stages. The Express API supports account authentication, glucose readings, and reports. The React dashboard is the next phase.
+A blood glucose tracker with a React dashboard and an Express API. Register or sign in to record glucose readings, edit or delete entries, and review daily, month-to-date, and previous-month reports. Set the client's `VITE_APP_TIMEZONE` to match the server's `APP_TIMEZONE` when overriding the default of `Asia/Kolkata`.
 
 ## Stack and structure
 
@@ -164,7 +164,7 @@ The response's `data` object contains `startDate`, `endDate`, `highest`, `lowest
 3. Cookie-based authentication and authorization — complete.
 4. Validated, user-owned glucose reading CRUD — implemented.
 5. Daily, month-to-date, and previous-calendar-month reports — implemented.
-6. Dashboard and frontend integration.
+6. Dashboard and frontend integration — implemented.
 7. Isolated PostgreSQL tests and repeatable demo seed data.
 8. Complete submission documentation and verification.
 

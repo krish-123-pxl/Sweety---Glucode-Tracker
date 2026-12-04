@@ -21,3 +21,265 @@ body {
 button {
   cursor: pointer;
 }
+
+:root {
+  color: #162e31;
+  background: #f2f6f5;
+}
+.shell {
+  width: min(1120px, calc(100% - 2.5rem));
+  margin-inline: auto;
+}
+.top {
+  background: white;
+  border-bottom: 1px solid #d4e2de;
+}
+.mast,
+.account,
+.section-head,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.mast {
+  min-height: 4.5rem;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  font-size: 1.65rem;
+  font-weight: 750;
+  letter-spacing: -0.06em;
+}
+.brand-dot,
+a {
+  color: #11665b;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  background: #11665b;
+  color: white;
+  border-radius: 35%;
+  margin-right: 0.6rem;
+  font-family: Georgia, serif;
+  font-style: italic;
+}
+.dashboard,
+.auth {
+  padding-block: clamp(2rem, 5vw, 4rem);
+}
+h1,
+h2,
+h3 {
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+h1 {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  margin-bottom: 1.75rem;
+}
+h2 {
+  font-size: 1.45rem;
+}
+h3 {
+  font-size: 1.1rem;
+  margin-top: 1.5rem;
+}
+.panel {
+  background: white;
+  border: 1px solid #d4e2de;
+  border-radius: 1rem;
+  padding: clamp(1.1rem, 3vw, 2rem);
+}
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(16rem, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+.history {
+  margin-top: 1.25rem;
+}
+.auth-panel {
+  max-width: 29rem;
+  margin: auto;
+}
+.auth {
+  padding-inline: 1.25rem;
+}
+.auth h1 {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+fieldset {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.entry fieldset {
+  margin-bottom: 0;
+}
+label {
+  display: grid;
+  gap: 0.35rem;
+  color: #344f50;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+input,
+select,
+button {
+  font: inherit;
+  border-radius: 0.5rem;
+  border: 1px solid #9bb2ae;
+  padding: 0.55rem 0.8rem;
+  min-height: 2.65rem;
+}
+input,
+select {
+  background: white;
+  color: #162e31;
+  max-width: 100%;
+  min-width: 0;
+}
+button {
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: white;
+  color: #12584f;
+}
+button:hover {
+  background: #e8f2ef;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+button.primary,
+.periods button[aria-pressed='true'] {
+  background: #11665b;
+  color: white;
+  border-color: #11665b;
+}
+button.primary:hover {
+  background: #0d534a;
+}
+:focus-visible {
+  outline: 3px solid #387eb2;
+  outline-offset: 2px;
+}
+a {
+  text-decoration: underline;
+}
+.muted,
+.range,
+small,
+.empty {
+  color: #4f6869;
+}
+small {
+  display: block;
+  font-size: 0.85rem;
+}
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1.5rem 0;
+}
+.range {
+  margin-bottom: 0.7rem;
+  font-size: 0.95rem;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.55rem;
+}
+.metrics > div {
+  background: #edf5f2;
+  border-radius: 0.65rem;
+  padding: 1rem 0.75rem;
+}
+.metrics dt {
+  text-transform: capitalize;
+  font-size: 0.9rem;
+}
+.metrics dd {
+  font-size: clamp(1.55rem, 3vw, 2.2rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.daily li,
+.history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid #dce8e5;
+}
+.history li > div:first-child {
+  min-width: 9rem;
+}
+.history li:last-child,
+.daily li:last-child {
+  border: 0;
+}
+.history ul,
+.daily {
+  list-style: none;
+  padding: 0;
+}
+.empty,
+.notice,
+[role='alert'] {
+  margin-block: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.5rem;
+}
+.empty,
+.notice {
+  background: #edf5f2;
+}
+[role='alert'] {
+  background: #fff0ea;
+  color: #802e17;
+}
+.actions {
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .history li {
+    flex-wrap: wrap;
+  }
+  .actions {
+    justify-content: flex-start;
+  }
+  .section-head {
+    align-items: start;
+    flex-wrap: wrap;
+  }
+  .account {
+    gap: 0.5rem;
+  }
+  .account span {
+    overflow-wrap: anywhere;
+  }
+}

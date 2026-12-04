@@ -1,39 +1,148 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { App } from './App';
+import type { Reading } from './readings';
 
-afterEach(() => vi.unstubAllGlobals());
+const profile = {
+  id: 'c31b605c-2e6d-4bf1-bb73-c4ad9de5ff70',
+  name: 'Jamie',
+  email: 'jamie@example.test',
+};
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify({ data }), { status });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
 
-test('shows a loading state followed by a successful service connection', async () => {
+test('a protected dashboard requires login and displays the backend validation message', async () => {
+  window.location.hash = '/dashboard';
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(json(null, 401))
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: { message: 'Email or password is incorrect.' },
+        }),
+        { status: 401 },
+      ),
+    );
+  vi.stubGlobal('fetch', fetchMock);
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText('Email address'), {
+    target: { value: profile.email },
+  });
+  fireEvent.change(screen.getByLabelText('Password'), {
+    target: { value: 'wrong password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Email or password is incorrect.',
+  );
+  expect(screen.queryByText('Reading history')).toBeNull();
+});
+
+test('registration opens the dashboard, reading changes refresh history, and logout clears it', async () => {
+  window.location.hash = '/register';
+  let rows: Reading[] = [];
+  const fetchMock = vi.fn(async (url: string, options: RequestInit) => {
+    expect(options.credentials).toBe('include');
+    if (url.endsWith('/auth/me')) return json(null, 401);
+    if (url.endsWith('/auth/register')) return json(profile, 201);
+    if (url.endsWith('/auth/logout'))
+      return new Response(null, { status: 204 });
+    if (url.includes('/reports/'))
+      return json({
+        startDate: '2024-02-01',
+        endDate: '2024-02-01',
+        count: rows.length,
+        average: rows[0]?.glucoseValue ?? null,
+        lowest: rows[0]?.glucoseValue ?? null,
+        highest: rows[0]?.glucoseValue ?? null,
+        readings: rows,
+      });
+    if (options.method === 'DELETE') {
+      rows = [];
+      return new Response(null, { status: 204 });
+    }
+    if (options.method === 'POST' || options.method === 'PUT') {
+      rows = [{ id: 'reading-1', ...JSON.parse(String(options.body)) }];
+      return json(rows[0]);
+    }
+    return json(rows);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText('Name'), {
+    target: { value: profile.name },
+  });
+  fireEvent.change(screen.getByLabelText('Email address'), {
+    target: { value: profile.email },
+  });
+  fireEvent.change(screen.getByLabelText('Password'), {
+    target: { value: 'sample password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  expect(await screen.findByText('No readings for this period.')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Reading date'), {
+    target: { value: '2024-02-01' },
+  });
+  fireEvent.change(screen.getByLabelText('Glucose (mg/dL)'), {
+    target: { value: '111' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save reading' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  expect(screen.getByLabelText('Glucose (mg/dL)')).toHaveValue(111);
+  fireEvent.change(screen.getByLabelText('Glucose (mg/dL)'), {
+    target: { value: '123' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Reading updated.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+  await waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/reports/monthly?date=2024-02-01',
+      expect.anything(),
+    ),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  expect(rows).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+  expect(
+    await screen.findByText('Your saved readings will appear here.'),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Sign in to Sweety' }),
+  ).toBeVisible();
+  expect(screen.queryByText('Glucose dashboard')).toBeNull();
+});
+
+test('expired sessions hide private data and return to login', async () => {
   vi.stubGlobal(
     'fetch',
     vi
       .fn()
-      .mockResolvedValue({ status: 401 })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ data: { status: 'ok' } }),
-      }),
+      .mockResolvedValueOnce(json(profile))
+      .mockImplementation(async () => json(null, 401)),
   );
   render(<App />);
-  expect(screen.getByRole('status')).toHaveTextContent('Connecting');
-  expect(await screen.findByText('Service connected')).toBeInTheDocument();
+  expect(
+    await screen.findByText('Your session expired. Please sign in again.'),
+  ).toBeVisible();
+  expect(screen.queryByText('Reading history')).toBeNull();
 });
 
-test('offers a working retry after a failed connection', async () => {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValue({ status: 401 })
-    .mockRejectedValueOnce(new Error('offline'))
-    .mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ data: { status: 'ok' } }),
-    });
-  vi.stubGlobal('fetch', fetchMock);
+test('a failed session check can be retried', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(json(null, 401)),
+  );
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('Service connected')).toBeInTheDocument();
-  expect(
-    fetchMock.mock.calls.filter(([url]) => url === '/api/health'),
-  ).toHaveLength(2);
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeVisible();
 });
