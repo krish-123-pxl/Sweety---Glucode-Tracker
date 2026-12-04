@@ -1,98 +1,211 @@
-import { useEffect, useState } from 'react';
-import { getHealth } from './api';
-import { SessionControls } from './SessionControls';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  errorMessage,
+  getCurrentUser,
+  logout,
+  requestData,
+  sendData,
+  type UserProfile,
+} from './api';
+import { Dashboard } from './Dashboard';
+
+function AuthForm({
+  register,
+  onSuccess,
+}: {
+  register: boolean;
+  onSuccess: (user: UserProfile) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    setPending(true);
+    setError('');
+    try {
+      const profile = await requestData<UserProfile>(
+        register ? '/auth/register' : '/auth/login',
+        sendData('POST', fields),
+      );
+      onSuccess(profile);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <main className="auth">
+      <section className="panel auth-panel">
+        <h1>{register ? 'Create an account' : 'Sign in to Sweety'}</h1>
+        <p className="muted">
+          {register
+            ? 'Start your personal glucose log.'
+            : 'Access your readings and reports.'}
+        </p>
+        <form onSubmit={submit}>
+          <fieldset disabled={pending}>
+            {register && (
+              <label>
+                Name
+                <input
+                  name="name"
+                  autoComplete="name"
+                  required
+                  maxLength={100}
+                />
+              </label>
+            )}
+            <label>
+              Email address
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+              />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete={register ? 'new-password' : 'current-password'}
+                required
+                minLength={register ? 8 : 1}
+              />
+            </label>
+            {register && <small>Use at least 8 characters.</small>}
+            {error && <p role="alert">{error}</p>}
+            <button className="primary">
+              {pending
+                ? 'Please wait…'
+                : register
+                  ? 'Create account'
+                  : 'Sign in'}
+            </button>
+          </fieldset>
+        </form>
+        <p>
+          {register ? 'Already have an account?' : 'New to Sweety?'}{' '}
+          <a href={register ? '#/login' : '#/register'}>
+            {register ? 'Sign in' : 'Create an account'}
+          </a>
+        </p>
+      </section>
+    </main>
+  );
+}
 
 export function App() {
-  const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<'loading' | 'online' | 'offline'>(
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [session, setSession] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
-
+  const [attempt, retry] = useState(0);
+  const [hash, setHash] = useState(window.location.hash);
+  const [message, setMessage] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
   useEffect(() => {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    const update = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+  useEffect(() => {
     let active = true;
-    getHealth(controller.signal)
-      .then(() => {
-        if (active) setStatus('online');
+    const controller = new AbortController();
+    getCurrentUser(
+      AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+    )
+      .then((profile) => {
+        if (active) {
+          setUser(profile);
+          setSession('ready');
+        }
       })
       .catch(() => {
-        if (active) setStatus('offline');
-      })
-      .finally(() => window.clearTimeout(timeout));
+        if (active) setSession('error');
+      });
     return () => {
       active = false;
       controller.abort();
-      window.clearTimeout(timeout);
     };
   }, [attempt]);
-
+  const expired = useCallback(() => {
+    setUser(null);
+    setMessage('Your session expired. Please sign in again.');
+    window.location.hash = '/login';
+  }, []);
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      await logout();
+      setUser(null);
+      setMessage('Signed out.');
+      window.location.hash = '/login';
+    } catch {
+      setMessage('Could not sign out. Please try again.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-6 py-6">
-          <span
-            aria-hidden="true"
-            className="grid h-11 w-11 place-items-center rounded-2xl bg-teal-800 text-xl font-bold text-white"
-          >
-            s
-          </span>
-          <span className="text-2xl font-semibold tracking-tight">
-            sweety<span className="text-teal-700">.</span>
-          </span>
-          <span className="ml-auto text-sm text-slate-500">
-            Blood glucose tracker
-          </span>
+    <>
+      <header className="top">
+        <div className="shell mast">
+          <div className="brand">
+            <span aria-hidden="true" className="mark">
+              s
+            </span>
+            sweety<span className="brand-dot">.</span>
+          </div>
+          {user && (
+            <div className="account">
+              <span>{user.name}</span>
+              <button disabled={signingOut} onClick={signOut}>
+                {signingOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
+          )}
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-16 sm:py-24">
-        <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-teal-800">
-          Your daily record
+      {message && (
+        <p role="status" className="shell notice">
+          {message}
         </p>
-        <h1 className="max-w-2xl text-4xl leading-tight font-semibold tracking-tight sm:text-6xl">
-          A little clarity,
-          <br />
-          every day.
-        </h1>
-        <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
-          A simple place to keep your blood glucose readings together, one day
-          at a time.
-        </p>
-        <section
-          aria-labelledby="setup-title"
-          className="mt-12 max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8"
-        >
-          <h2 id="setup-title" className="text-xl font-semibold">
-            Getting things ready
-          </h2>
-          <p className="mt-3 leading-relaxed text-slate-600">
-            Reading entry and reports will be available in a later update.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
-            <p role="status" className="text-sm text-slate-600">
-              {status === 'loading' && 'Connecting to the service…'}
-              {status === 'online' && 'Service connected'}
-              {status === 'offline' && 'Unable to connect to the service.'}
-            </p>
-            {status === 'offline' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setStatus('loading');
-                  setAttempt((value) => value + 1);
-                }}
-                className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-800"
-              >
-                Try again
-              </button>
-            )}
-          </div>
-          {status === 'online' && <SessionControls />}
-        </section>
-      </main>
-      <footer className="mx-auto max-w-5xl px-6 pb-8 text-sm text-slate-500">
-        For personal record keeping. Sweety does not provide medical advice.
-      </footer>
-    </div>
+      )}
+      {session === 'loading' ? (
+        <main className="shell">
+          <p role="status">Loading your session…</p>
+        </main>
+      ) : session === 'error' ? (
+        <main className="shell">
+          <p role="alert">Could not load your session.</p>
+          <button
+            onClick={() => {
+              setSession('loading');
+              retry((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </main>
+      ) : user ? (
+        <Dashboard key={user.id} onExpired={expired} />
+      ) : (
+        <AuthForm
+          key={hash === '#/register' ? 'register' : 'login'}
+          register={hash === '#/register'}
+          onSuccess={(profile) => {
+            setMessage('');
+            setUser(profile);
+            window.location.hash = '/dashboard';
+          }}
+        />
+      )}
+    </>
   );
 }
