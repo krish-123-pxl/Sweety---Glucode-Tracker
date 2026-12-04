@@ -94,14 +94,12 @@ npm run db:validate --workspace server
 
 `npm run format` applies formatting. The server production entry point is `npm start --workspace server` after building. Serve `client/dist` using a static host with `/api` routed to the backend, or configure an absolute API URL before building. `npm run preview --workspace client` previews the frontend build locally.
 
-Run the authentication, readings, and reports integration suites against a dedicated database with a name ending in `_test`. Create it locally and apply migrations to that database first.
+Run the authentication, readings, reports, and seed integration suites against a dedicated database with a name ending in `_test`. Create it locally and apply migrations to that database first.
 
 ```sh
 export TEST_DATABASE_URL='postgresql://sweety:your-local-password@localhost:5432/sweety_auth_test'
 DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy --workspace server
-npm run test:auth --workspace server
-npm run test:readings --workspace server
-npm run test:reports --workspace server
+npm run test:integration --workspace server
 ```
 
 In a separate PowerShell terminal, set `$env:TEST_DATABASE_URL` to the test URL and set `$env:DATABASE_URL = $env:TEST_DATABASE_URL` before running the migration and tests. The suite verifies the target database name and removes only the users it creates. `npm test` runs without a live database.
@@ -165,14 +163,18 @@ The response's `data` object contains `startDate`, `endDate`, `highest`, `lowest
 4. Validated, user-owned glucose reading CRUD — implemented.
 5. Daily, month-to-date, and previous-calendar-month reports — implemented.
 6. Dashboard and frontend integration — implemented.
-7. Isolated PostgreSQL tests and repeatable demo seed data.
+7. Isolated PostgreSQL tests and repeatable demo seed data — implemented.
 8. Complete submission documentation and verification.
 
 Bonus work follows required features in the order defined in the project requirements.
 
 Use feature branches from current `main`, Conventional Commits, and manual pull requests. Stage only intended files. Git ignores actual `.env` files, dependencies, and generated outputs.
 
-No demo credentials exist yet. No real patient data is included. Browser verification and deployment are separate from automated build and test checks.
+### Demo data
+
+With `server/.env` pointing to your migrated local development database, run `npm run db:seed --workspace server`. Sign in with **demo@sweety.example** and password **Sweety-Demo-Only!**. These public credentials are for local demos.
+
+The script adds fictional readings for today, the first of the current month, and the first and last days of the previous month in `APP_TIMEZONE`. Existing readings are preserved when you rerun it. Select today's date on the dashboard to see all three reports.
 
 ### Dependency audit
 
