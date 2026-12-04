@@ -7,23 +7,25 @@ import {
   sendData,
   type UserProfile,
 } from './api';
-import { Dashboard } from './Dashboard';
+import { Dashboard, type Notify } from './Dashboard';
 
 function AuthForm({
   register,
   onSuccess,
+  setToast,
 }: {
   register: boolean;
+  setToast: Notify;
   onSuccess: (user: UserProfile) => void;
 }) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     setPending(true);
-    setError('');
+    setToast(null);
     try {
       const profile = await requestData<UserProfile>(
         register ? '/auth/register' : '/auth/login',
@@ -31,7 +33,7 @@ function AuthForm({
       );
       onSuccess(profile);
     } catch (e) {
-      setError(errorMessage(e));
+      setToast({ kind: 'error', message: errorMessage(e) });
     } finally {
       setPending(false);
     }
@@ -79,7 +81,7 @@ function AuthForm({
               />
             </label>
             {register && <small>Use at least 8 characters.</small>}
-            {error && <p role="alert">{error}</p>}
+
             <button className="primary">
               {pending
                 ? 'Please wait…'
@@ -107,7 +109,17 @@ export function App() {
   );
   const [attempt, retry] = useState(0);
   const [hash, setHash] = useState(window.location.hash);
-  const [message, setMessage] = useState('');
+  const [toast, setToast] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(null), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
+
   const [signingOut, setSigningOut] = useState(false);
   useEffect(() => {
     const update = () => setHash(window.location.hash);
@@ -136,7 +148,10 @@ export function App() {
   }, [attempt]);
   const expired = useCallback(() => {
     setUser(null);
-    setMessage('Your session expired. Please sign in again.');
+    setToast({
+      kind: 'error',
+      message: 'Your session expired. Please sign in again.',
+    });
     window.location.hash = '/login';
   }, []);
   async function signOut() {
@@ -144,10 +159,13 @@ export function App() {
     try {
       await logout();
       setUser(null);
-      setMessage('Signed out.');
+      setToast({ kind: 'success', message: 'Signed out.' });
       window.location.hash = '/login';
     } catch {
-      setMessage('Could not sign out. Please try again.');
+      setToast({
+        kind: 'error',
+        message: 'Could not sign out. Please try again.',
+      });
     } finally {
       setSigningOut(false);
     }
@@ -172,10 +190,19 @@ export function App() {
           )}
         </div>
       </header>
-      {message && (
-        <p role="status" className="shell notice">
-          {message}
-        </p>
+      {toast && (
+        <div className={`reading-toast reading-toast--${toast.kind}`}>
+          <p role={toast.kind === 'error' ? 'alert' : 'status'}>
+            {toast.message}
+          </p>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setToast(null)}
+          >
+            ×
+          </button>
+        </div>
       )}
       {session === 'loading' ? (
         <main className="shell">
@@ -194,13 +221,18 @@ export function App() {
           </button>
         </main>
       ) : user ? (
-        <Dashboard key={user.id} onExpired={expired} />
+        <Dashboard setToast={setToast} key={user.id} onExpired={expired} />
       ) : (
         <AuthForm
+          setToast={setToast}
           key={hash === '#/register' ? 'register' : 'login'}
           register={hash === '#/register'}
           onSuccess={(profile) => {
-            setMessage('');
+            setToast({
+              kind: 'success',
+              message:
+                hash === '#/register' ? 'Account created.' : 'Signed in.',
+            });
             setUser(profile);
             window.location.hash = '/dashboard';
           }}

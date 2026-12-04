@@ -19,7 +19,7 @@ const readingSchema = z.strictObject({
   timeSlot: z.enum(TimeSlot, { error: 'Please select a valid time slot.' }),
 });
 
-function todayInZone(now: Date, timeZone: string) {
+export function todayInZone(now: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
