@@ -137,15 +137,23 @@ function ReportPanel({
   );
 }
 
-export function Dashboard({ onExpired }: { onExpired: () => void }) {
+export type Notify = (
+  toast: { kind: 'success' | 'error'; message: string } | null,
+) => void;
+
+export function Dashboard({
+  onExpired,
+  setToast,
+}: {
+  onExpired: () => void;
+  setToast: Notify;
+}) {
   const [date, setDate] = useState(today);
   const [revision, refresh] = useState(0);
   const history = useResource<Reading[]>('/readings', revision, onExpired);
   const [editing, setEditing] = useState<Reading | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
   async function mutate(
     method: 'POST' | 'PUT' | 'DELETE',
     id?: string,
@@ -153,27 +161,28 @@ export function Dashboard({ onExpired }: { onExpired: () => void }) {
   ) {
     if (busy) return;
     setBusy(true);
-    setNotice('');
-    setError('');
+    setToast(null);
     try {
       await requestData(
         '/readings' + (id ? '/' + id : ''),
         input ? sendData(method, input) : { method },
       );
       if (input) setDate(input.readingDate);
-      setNotice(
-        method === 'DELETE'
-          ? 'Reading deleted.'
-          : method === 'PUT'
-            ? 'Reading updated.'
-            : 'Reading saved.',
-      );
+      setToast({
+        kind: 'success',
+        message:
+          method === 'DELETE'
+            ? 'Reading deleted.'
+            : method === 'PUT'
+              ? 'Reading updated.'
+              : 'Reading saved.',
+      });
       setEditing(null);
       setDeleting(null);
       refresh((n) => n + 1);
     } catch (e) {
       if (e instanceof RequestError && e.status === 401) onExpired();
-      else setError(errorMessage(e));
+      else setToast({ kind: 'error', message: errorMessage(e) });
     } finally {
       setBusy(false);
     }
@@ -181,8 +190,7 @@ export function Dashboard({ onExpired }: { onExpired: () => void }) {
   function edit(row: Reading) {
     setEditing(row);
     setDeleting(null);
-    setError('');
-    setNotice('');
+    setToast(null);
     requestAnimationFrame(() =>
       document.querySelector<HTMLInputElement>('#reading-entry input')?.focus(),
     );
@@ -190,12 +198,6 @@ export function Dashboard({ onExpired }: { onExpired: () => void }) {
   return (
     <main className="shell dashboard">
       <h1>Glucose dashboard</h1>
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
       <div className="dashboard-grid">
         <ReportPanel
           date={date}
