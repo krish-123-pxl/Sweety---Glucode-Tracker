@@ -112,7 +112,7 @@ test('registration opens the dashboard, reading changes refresh history, and log
   fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
   await waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/reports/monthly?date=2024-02-01',
+      '/api/reports/monthly?date=2024-02-01&include=readings',
       expect.anything(),
     ),
   );
