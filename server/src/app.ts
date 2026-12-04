@@ -14,7 +14,7 @@ export function createApp(
     Environment,
     'CLIENT_ORIGIN' | 'JWT_SECRET' | 'NODE_ENV' | 'APP_TIMEZONE'
   >,
-  database: Pick<PrismaClient, 'user' | 'glucoseReading'>,
+  database: Pick<PrismaClient, 'user' | 'glucoseReading' | '$transaction'>,
 ) {
   const app = express();
   app.disable('x-powered-by');

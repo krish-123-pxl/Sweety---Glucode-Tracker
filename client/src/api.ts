@@ -17,7 +17,7 @@ export class RequestError extends Error {
   }
 }
 
-export async function requestData<T>(
+export async function requestEnvelope<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
@@ -33,7 +33,15 @@ export async function requestData<T>(
     );
   }
   if (response.status === 204) return undefined as T;
-  return (await response.json()).data;
+  return response.json();
+}
+
+export async function requestData<T>(
+  path: string,
+  options?: RequestInit,
+): Promise<T> {
+  const body = await requestEnvelope<{ data: T } | undefined>(path, options);
+  return body?.data as T;
 }
 
 export function sendData(method: string, data: unknown): RequestInit {
