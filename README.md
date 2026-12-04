@@ -1,6 +1,6 @@
 # Sweety — Blood Glucose Tracker
 
-A blood glucose tracking assessment built in small, reviewable stages. The Express API supports account authentication and managing glucose readings. The React dashboard and reports are upcoming features.
+A blood glucose tracking assessment built in small, reviewable stages. The Express API supports account authentication, glucose readings, and reports. The React dashboard is the next phase.
 
 ## Stack and structure
 
@@ -13,6 +13,7 @@ server/src/
   db/             Prisma client factory
   middleware/     Centralized error handling
   readings/       User-owned glucose readings and validation
+  reports/        Calendar-based glucose reports
   app.ts          Express application factory
   index.ts        Startup and graceful shutdown
 server/tests/     HTTP and configuration tests
@@ -93,13 +94,14 @@ npm run db:validate --workspace server
 
 `npm run format` applies formatting. The server production entry point is `npm start --workspace server` after building. Serve `client/dist` using a static host with `/api` routed to the backend, or configure an absolute API URL before building. `npm run preview --workspace client` previews the frontend build locally.
 
-Run the authentication and readings integration suites against a dedicated database with a name ending in `_test`. Create it locally and apply migrations to that database first.
+Run the authentication, readings, and reports integration suites against a dedicated database with a name ending in `_test`. Create it locally and apply migrations to that database first.
 
 ```sh
 export TEST_DATABASE_URL='postgresql://sweety:your-local-password@localhost:5432/sweety_auth_test'
 DATABASE_URL="$TEST_DATABASE_URL" npm run db:deploy --workspace server
 npm run test:auth --workspace server
 npm run test:readings --workspace server
+npm run test:reports --workspace server
 ```
 
 In a separate PowerShell terminal, set `$env:TEST_DATABASE_URL` to the test URL and set `$env:DATABASE_URL = $env:TEST_DATABASE_URL` before running the migration and tests. The suite verifies the target database name and removes only the users it creates. `npm test` runs without a live database.
@@ -143,20 +145,32 @@ Reading dates use `YYYY-MM-DD` and may extend through today in `APP_TIMEZONE` (d
 
 Successful reads and writes with a body use the `data` field. Invalid input returns `400`. A reading belonging to another user returns the same `404` as a missing reading. Slot conflicts return `409`. When the target date already has four other readings, the response gives the daily-limit message. Editing an existing reading excludes that reading from the count.
 
+## Reports API
+
+Send an authenticated GET request with a single calendar date, for example `/api/reports/monthly?date=2026-10-15`.
+
+| Path                         | Inclusive range for 15 October 2026 |
+| ---------------------------- | ----------------------------------- |
+| `/api/reports/daily`         | 15 October                          |
+| `/api/reports/month-to-date` | 1–15 October                        |
+| `/api/reports/monthly`       | 1–30 September                      |
+
+The response's `data` object contains `startDate`, `endDate`, `highest`, `lowest`, `average`, and `count` for the signed-in user's readings. Averages are rounded to one decimal place. Empty periods return null for all three glucose statistics and zero for the count. Daily reports also include a `readings` array in chronological slot order with each reading's ID, time slot, and glucose value.
+
 ## Roadmap and Git workflow
 
 1. Project initialization — complete.
 2. PostgreSQL/Prisma schema and migrations — complete.
 3. Cookie-based authentication and authorization — complete.
 4. Validated, user-owned glucose reading CRUD — implemented.
-5. Daily, month-to-date, and previous-calendar-month reports.
+5. Daily, month-to-date, and previous-calendar-month reports — implemented.
 6. Dashboard and frontend integration.
 7. Isolated PostgreSQL tests and repeatable demo seed data.
 8. Complete submission documentation and verification.
 
 Bonus work follows required features in the order defined in the project requirements.
 
-Use feature branches from current `main`, Conventional Commits, and manual pull requests. Stage only intended files. Git ignores actual `.env` files, dependencies, and generated outputs. Reports are the next feature after the readings branch is reviewed and merged.
+Use feature branches from current `main`, Conventional Commits, and manual pull requests. Stage only intended files. Git ignores actual `.env` files, dependencies, and generated outputs.
 
 No demo credentials exist yet. No real patient data is included. Browser verification and deployment are separate from automated build and test checks.
 

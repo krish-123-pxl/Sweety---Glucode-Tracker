@@ -5,6 +5,7 @@ import { createAuthRouter } from './auth/router';
 import { createSession } from './auth/session';
 import type { PrismaClient } from './generated/prisma/client';
 import { createReadingsRouter } from './readings/router';
+import { createReportsRouter } from './reports/router';
 import type { Environment } from './config/env';
 import { errorHandler } from './middleware/error-handler';
 
@@ -26,6 +27,7 @@ export function createApp(
   });
 
   const session = createSession(config);
+  app.use('/api/reports', session.authenticate, createReportsRouter(database));
   app.use('/api/auth', createAuthRouter(config, database, session));
   app.use(
     '/api/readings',
