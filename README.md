@@ -47,17 +47,19 @@ In a second terminal, run `npm run dev:client`, then open <http://localhost:5173
 
 ### Environment
 
-| Variable            | Location | Default / example         | Purpose                                                   |
-| ------------------- | -------- | ------------------------- | --------------------------------------------------------- |
-| `NODE_ENV`          | server   | `development`             | development, test, or production                          |
-| `PORT`              | server   | `3000`                    | HTTP port, 1–65535                                        |
-| `CLIENT_ORIGIN`     | server   | `http://localhost:5173`   | Required browser origin; no path or trailing slash        |
-| `APP_TIMEZONE`      | server   | `Asia/Kolkata`            | Valid IANA application timezone                           |
-| `DATABASE_URL`      | server   | See `server/.env.example` | Required PostgreSQL URL for the API and migrations        |
-| `JWT_SECRET`        | server   | Generate locally          | Required 32-byte signing key encoded as 64 hex characters |
-| `VITE_API_BASE_URL` | client   | `/api`                    | API prefix, root-relative or HTTP(S) URL                  |
+| Variable            | Location   | Default / example          | Purpose                                                   |
+| ------------------- | ---------- | -------------------------- | --------------------------------------------------------- |
+| `NODE_ENV`          | server     | `development`              | development, test, or production                          |
+| `PORT`              | server     | `3000`                     | HTTP port, 1–65535                                        |
+| `CLIENT_ORIGIN`     | server     | `http://localhost:5173`    | Required browser origin; no path or trailing slash        |
+| `APP_TIMEZONE`      | server     | `Asia/Kolkata`             | Valid IANA application timezone                           |
+| `DATABASE_URL`      | server     | See `server/.env.example`  | Required PostgreSQL URL for the API and migrations        |
+| `JWT_SECRET`        | server     | Generate locally           | Required 32-byte signing key encoded as 64 hex characters |
+| `VITE_API_BASE_URL` | client     | `/api`                     | API prefix, root-relative or HTTP(S) URL                  |
+| `VITE_APP_TIMEZONE` | client     | `Asia/Kolkata`             | Timezone used to select today's date in the dashboard     |
+| `TEST_DATABASE_URL` | test shell | Database ending in `_test` | Dedicated database for integration tests                  |
 
-Server configuration is validated before listening. Vite proxies `/api` to port 3000 locally. If changing the backend port, update the Vite proxy too. Client environment variables are public and must never contain secrets. Application timezone will govern calendar-date business rules in later features; it does not change the operating system timezone.
+The server validates its configuration before listening. Vite reads the API port from the server environment at startup and defaults to 3000. Restart Vite after changing ports. Client environment variables are public.
 
 ## PostgreSQL setup
 
@@ -164,11 +166,21 @@ The response's `data` object contains `startDate`, `endDate`, `highest`, `lowest
 5. Daily, month-to-date, and previous-calendar-month reports — implemented.
 6. Dashboard and frontend integration — implemented.
 7. Isolated PostgreSQL tests and repeatable demo seed data — implemented.
-8. Complete submission documentation and verification.
+8. Setup, API reference, demo instructions, and verification steps are documented here.
 
 Bonus work follows required features in the order defined in the project requirements.
 
 Use feature branches from current `main`, Conventional Commits, and manual pull requests. Stage only intended files. Git ignores actual `.env` files, dependencies, and generated outputs.
+
+## Screenshots
+
+![Sweety registration screen with name, email, and password fields](docs/screenshots/registration.png)
+
+## Notes and future improvements
+
+Reading dates are calendar dates in the configured application timezone. A missing reading contributes nothing to the report count or average. The previous-month report always covers the full preceding calendar month, including when the selected date is in January.
+
+Planned improvements include paginated reading history for longer logs and charts for comparing readings across dates.
 
 ### Demo data
 
