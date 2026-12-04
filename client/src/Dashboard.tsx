@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   requestData,
   requestEnvelope,
@@ -16,6 +16,8 @@ import {
   type Period,
 } from './readings';
 import { ReadingForm, type ReadingInput } from './ReadingForm';
+
+const MonthlyChart = lazy(() => import('./MonthlyChart'));
 
 function useResource<T>(
   path: string,
@@ -65,7 +67,11 @@ function ReportPanel({
 }) {
   const [period, setPeriod] = useState<Period>('daily');
   const { data, error, retry } = useResource<Report>(
-    '/reports/' + period + '?date=' + date,
+    '/reports/' +
+      period +
+      '?date=' +
+      date +
+      (period === 'monthly' ? '&include=readings' : ''),
     revision,
     onExpired,
   );
@@ -125,6 +131,11 @@ function ReportPanel({
               </div>
             ))}
           </dl>
+          {period === 'monthly' && !!data.chart?.length && (
+            <Suspense fallback={<p role="status">Loading chart…</p>}>
+              <MonthlyChart readings={data.chart} />
+            </Suspense>
+          )}
           {data.count === 0 ? (
             <p className="empty">No readings for this period.</p>
           ) : (

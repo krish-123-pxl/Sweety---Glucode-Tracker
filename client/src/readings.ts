@@ -12,6 +12,7 @@ export interface Reading {
   glucoseValue: number;
 }
 export interface Report {
+  chart?: Omit<Reading, 'id'>[];
   startDate: string;
   endDate: string;
   highest: number | null;

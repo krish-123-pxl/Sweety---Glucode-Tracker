@@ -182,7 +182,7 @@ Reading dates are calendar dates in the configured application timezone. A missi
 
 Reading history supports `GET /api/readings?page=1&limit=20`. Both parameters accept positive integers. The default page size is 20 and the maximum is 100. The response contains the usual `data` array and a `pagination` object with `page`, `limit`, `total`, and `totalPages`. Requests beyond the last page return the last available page. An empty history returns page 1 with zero total pages.
 
-A planned improvement is charting glucose readings across dates.
+Select **Previous month** to see consecutive readings from the preceding calendar month. Points are spaced by reading, in date and time-slot order. Hover over the plot to see the nearest point’s date, time slot, and glucose value in mg/dL. API clients can request the same dated readings with `GET /api/reports/monthly?date=YYYY-MM-DD&include=readings`.
 
 ### Demo data
 

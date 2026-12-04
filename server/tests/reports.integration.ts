@@ -84,6 +84,18 @@ test.each([
   },
 );
 
+test('monthly chart contains only the owner’s readings in calendar and slot order', async () => {
+  const {body} = await owner.get(base + 'monthly?date=2024-03-17&include=readings').expect(200);
+  expect(body.data.chart.map((r: {readingDate: string; timeSlot: string; glucoseValue: number}) =>
+    [r.readingDate, r.timeSlot, r.glucoseValue])).toEqual([
+    ['2024-02-01', 'MORNING_FASTING', 80],
+    ['2024-02-15', 'MORNING_FASTING', 100],
+    ['2024-02-15', 'AFTER_LUNCH', 100],
+    ['2024-02-15', 'AFTER_DINNER', 101],
+    ['2024-02-29', 'AFTER_DINNER', 140],
+  ]);
+});
+
 test('empty daily report includes an empty list', async () => {
   const date = '2024-02-14';
   await owner.get(base + 'daily?date=' + date).expect(200, {
