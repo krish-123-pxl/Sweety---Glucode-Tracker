@@ -1,4 +1,31 @@
 services:
+  queue-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - reminder-queue:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    command: ["node", "dist/reminders/worker.js"]
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+      queue-redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://sweety:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}@db:5432/sweety
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+      REMINDER_TIME: "${REMINDER_TIME:-21:00}"
+      REMINDER_REDIS_URL: redis://queue-redis:6379
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
@@ -62,4 +89,5 @@ services:
       retries: 6
 
 volumes:
+  reminder-queue:
   postgres-data:
