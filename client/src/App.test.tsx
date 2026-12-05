@@ -198,10 +198,13 @@ test('doctor dashboard loads the selected patient report and offers read-only co
   });
   render(<App />);
   const select = await screen.findByLabelText('Patient');
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
   fireEvent.change(select, { target: { value: 'two' } });
   await waitFor(() =>
     expect(
-      calls.some((url) => url.includes('/doctor/patients/two/reports/daily?')),
+      calls.some((url) =>
+        url.includes('/doctor/patients/two/reports/monthly?'),
+      ),
     ).toBe(true),
   );
   expect(screen.queryByText('Add a reading')).toBeNull();

@@ -205,7 +205,6 @@ export function DoctorDashboard({ onExpired }: { onExpired: () => void }) {
       </section>
       {patientId && (
         <ReportPanel
-          key={patientId}
           base={'/doctor/patients/' + patientId + '/reports'}
           date={date}
           setDate={setDate}
