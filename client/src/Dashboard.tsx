@@ -55,11 +55,13 @@ function useResource<T>(
 }
 
 function ReportPanel({
+  base = '/reports',
   date,
   setDate,
   revision,
   onExpired,
 }: {
+  base?: string;
   date: string;
   setDate: (date: string) => void;
   revision: number;
@@ -67,7 +69,8 @@ function ReportPanel({
 }) {
   const [period, setPeriod] = useState<Period>('daily');
   const { data, error, retry } = useResource<Report>(
-    '/reports/' +
+    base +
+      '/' +
       period +
       '?date=' +
       date +
@@ -161,6 +164,58 @@ function ReportPanel({
 export type Notify = (
   toast: { kind: 'success' | 'error'; message: string } | null,
 ) => void;
+
+export function DoctorDashboard({ onExpired }: { onExpired: () => void }) {
+  const patients = useResource<{ id: string; name: string }[]>(
+    '/doctor/patients',
+    0,
+    onExpired,
+  );
+  const [selected, setSelected] = useState('');
+  const [date, setDate] = useState(today);
+  const patientId = selected || patients.data?.[0]?.id;
+  return (
+    <main className="shell dashboard">
+      <h1>Doctor dashboard</h1>
+      <section className="panel">
+        <h2>Assigned patients</h2>
+        {patients.error ? (
+          <p role="alert">
+            {patients.error} <button onClick={patients.retry}>Retry</button>
+          </p>
+        ) : !patients.data ? (
+          <p role="status">Loading patients…</p>
+        ) : !patients.data.length ? (
+          <p>No patients assigned.</p>
+        ) : (
+          <label>
+            Patient
+            <select
+              value={patientId}
+              onChange={(event) => setSelected(event.target.value)}
+            >
+              {patients.data.map((patient) => (
+                <option key={patient.id} value={patient.id}>
+                  {patient.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </section>
+      {patientId && (
+        <ReportPanel
+          key={patientId}
+          base={'/doctor/patients/' + patientId + '/reports'}
+          date={date}
+          setDate={setDate}
+          revision={0}
+          onExpired={onExpired}
+        />
+      )}
+    </main>
+  );
+}
 
 export function Dashboard({
   onExpired,

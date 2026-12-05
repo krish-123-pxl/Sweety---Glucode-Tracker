@@ -30,6 +30,7 @@ const registrationSchema = loginSchema.extend({
 });
 
 const profileFields = {
+  role: true,
   id: true,
   name: true,
   email: true,
@@ -117,7 +118,12 @@ export function createAuthRouter(
         'Email or password is incorrect.',
       );
     }
-    const profile = { id: user.id, name: user.name, email: user.email };
+    const profile = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
     session.start(res, profile.id);
     res.json({ data: profile });
   });

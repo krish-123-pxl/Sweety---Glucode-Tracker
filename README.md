@@ -169,7 +169,7 @@ Compose starts a BullMQ worker with a dedicated, persistent Redis 7 queue. By de
 
 For a directly launched worker, set `REMINDER_REDIS_URL`, `DATABASE_URL`, and optionally `REMINDER_TIME` and `APP_TIMEZONE` in `server/.env`. Use Redis 7 with persistence and the `noeviction` policy. From the repository root, run `npm run db:deploy --workspace server`, `npm run build --workspace server`, then `npm run worker --workspace server`.
 
-Each scheduled check records one internal reminder per eligible account and local date when fewer than four slots are filled. The current application has only patient accounts. The worker logs the date and aggregate count, retries failed jobs up to three times with increasing delays, and finishes active work on shutdown. The reminder table enforces uniqueness across retries and concurrent workers.
+Each scheduled check records one internal reminder per eligible account and local date when fewer than four slots are filled. Only accounts with the patient role are eligible. The worker logs the date and aggregate count, retries failed jobs up to three times with increasing delays, and finishes active work on shutdown. The reminder table enforces uniqueness across retries and concurrent workers.
 
 ### Verify without Docker
 
@@ -202,6 +202,12 @@ docker compose exec db psql -U sweety -d sweety -c "SELECT count(*) FROM daily_r
 4. For a duplicate check, schedule a second run on the same local date and repeat the query. The incomplete account's count stays at one. Restore your usual reminder time and run `docker compose up -d worker` again. Reminder delivery in this phase consists of the internal log entry; there is no patient-facing notification channel.
 
 ## Reports API
+
+### Doctor dashboard
+
+Public registration creates patient accounts. Doctors can select an assigned patient and view daily, month-to-date, and previous-month reports. Assignment is checked before every report cache lookup. Reading entry, editing, deletion, and daily reminders are patient-only.
+
+For a local demonstration, apply migrations and rerun the demo seed. Sign in as `demo+doctor@sweety.example` with password `Sweety-Demo-Only!` and use the patient selector to switch between Demo User, Asha Patel, Dev Shah, and Mira Das. Each has distinct sample readings for the current and previous month. A separately registered patient is unassigned by default. Assignments are managed through controlled database seeding. The doctor endpoints are `GET /api/doctor/patients` and `GET /api/doctor/patients/:patientId/reports/:period`, using the same query parameters as the patient reports.
 
 Compose starts a private Redis report cache. For a directly launched API, set `REDIS_URL` in `server/.env` to enable caching (for example, `redis://localhost:6379`). Set `REPORT_CACHE_TTL_SECONDS` to a value from 1 to 86400; the default is 300 seconds. Run the committed database migrations before starting the updated API.
 

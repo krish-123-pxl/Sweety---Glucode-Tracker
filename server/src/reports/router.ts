@@ -45,7 +45,11 @@ export function createReportsRouter(
   for (const period of periods) {
     router.get(
       '/' + period,
-      async (req, res: Response<unknown, { userId: string }>) => {
+      async (
+        req,
+        res: Response<unknown, { userId: string; reportUserId?: string }>,
+      ) => {
+        const patientId = res.locals.reportUserId ?? res.locals.userId;
         res.set('Cache-Control', 'no-store');
         const query = (
           period === 'monthly' ? monthlyQuery : querySchema
@@ -71,7 +75,7 @@ export function createReportsRouter(
           return;
         }
         const where = {
-          userId: res.locals.userId,
+          userId: patientId,
           readingDate: {
             gte: new Date(range.startDate + 'T00:00:00Z'),
             lte: new Date(range.endDate + 'T00:00:00Z'),
@@ -80,7 +84,7 @@ export function createReportsRouter(
         let key: string | undefined;
         if (cache?.ready) {
           const owner = await database.user.findUnique({
-            where: { id: res.locals.userId },
+            where: { id: patientId },
             select: { reportRevision: true },
           });
           if (owner) {
@@ -88,7 +92,7 @@ export function createReportsRouter(
               'sweety',
               'report',
               'v1',
-              res.locals.userId,
+              patientId,
               owner.reportRevision,
               period,
               range.startDate,

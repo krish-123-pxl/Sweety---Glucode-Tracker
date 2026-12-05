@@ -18,7 +18,24 @@ enum TimeSlot {
   @@map("glucose_time_slot")
 }
 
+enum UserRole {
+  PATIENT
+  DOCTOR
+}
+
+model DoctorPatient {
+  doctorId String @map("doctor_id") @db.Uuid
+  patientId String @map("patient_id") @db.Uuid
+  doctor User @relation("Doctor", fields: [doctorId], references: [id], onDelete: Cascade)
+  patient User @relation("Patient", fields: [patientId], references: [id], onDelete: Cascade)
+  @@id([doctorId, patientId])
+  @@map("doctor_patients")
+}
+
 model User {
+  role UserRole @default(PATIENT)
+  assignedPatients DoctorPatient[] @relation("Doctor")
+  assignedDoctors DoctorPatient[] @relation("Patient")
   id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name         String
   email        String           @unique
