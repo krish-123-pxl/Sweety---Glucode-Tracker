@@ -33,6 +33,8 @@ docker compose up --build -d --wait
 docker compose ps
 ```
 
+The root [environment example](.env.example) lists all Compose settings. The [server](server/.env.example) and [client](client/.env.example) examples cover running the workspaces directly.
+
 Open <http://localhost:8080>. Nginx serves the dashboard and forwards `/api` to Express. PostgreSQL stores its data in a named volume. The API applies pending migrations on startup. This local HTTP setup uses development-mode session cookies.
 
 To populate the charts with the demo account and readings, run `docker compose exec server npm run db:seed`. To check the API through the frontend proxy, open <http://localhost:8080/api/health>. For startup errors, run `docker compose logs server db`. Stop with `docker compose down`; the named volume retains readings for the next start.
@@ -262,6 +264,8 @@ Use a development database with fictional data. Before recording, seed the demo 
 ## Notes and future improvements
 
 Reading dates are calendar dates in the configured application timezone. A missing reading contributes nothing to the report count or average. The previous-month report always covers the full preceding calendar month, including when the selected date is in January.
+
+With more time, I would add a CI check that starts the full Docker Compose stack on each pull request, seeds a fresh database, and runs the patient and doctor browser walkthroughs. That would catch regressions spanning the frontend, API, and database before a merge.
 
 Reading history supports `GET /api/readings?page=1&limit=20`. Both parameters accept positive integers. The default page size is 20 and the maximum is 100. The response contains the usual `data` array and a `pagination` object with `page`, `limit`, `total`, and `totalPages`. Requests beyond the last page return the last available page. An empty history returns page 1 with zero total pages.
 
