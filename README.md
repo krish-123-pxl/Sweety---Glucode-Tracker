@@ -163,6 +163,44 @@ Reading dates use `YYYY-MM-DD` and may extend through today in `APP_TIMEZONE` (d
 
 Successful reads and writes with a body use the `data` field. Invalid input returns `400`. A reading belonging to another user returns the same `404` as a missing reading. Slot conflicts return `409`. When the target date already has four other readings, the response gives the daily-limit message. Editing an existing reading excludes that reading from the count.
 
+## Daily reading reminders
+
+Compose starts a BullMQ worker with a dedicated, persistent Redis 7 queue. By default the worker checks readings at 21:00 in `APP_TIMEZONE` (Asia/Kolkata). Set `REMINDER_TIME` in the root `.env` using 24-hour HH:mm and rerun `docker compose up --build -d`. Inspect scheduling and run summaries with `docker compose logs worker`.
+
+For a directly launched worker, set `REMINDER_REDIS_URL`, `DATABASE_URL`, and optionally `REMINDER_TIME` and `APP_TIMEZONE` in `server/.env`. Use Redis 7 with persistence and the `noeviction` policy. From the repository root, run `npm run db:deploy --workspace server`, `npm run build --workspace server`, then `npm run worker --workspace server`.
+
+Each scheduled check records one internal reminder per eligible account and local date when fewer than four slots are filled. The current application has only patient accounts. The worker logs the date and aggregate count, retries failed jobs up to three times with increasing delays, and finishes active work on shutdown. The reminder table enforces uniqueness across retries and concurrent workers.
+
+### Verify without Docker
+
+Use a development database and a Redis 7 instance reachable through `REMINDER_REDIS_URL`. Check the Redis version on that instance with `redis-cli INFO server`. The older Windows Redis 3 service is too old for BullMQ.
+
+1. Apply migrations and build the server using the commands above. Through the app, register two test accounts. Leave one with fewer than four readings and fill all four slots for the other account on the current application date.
+2. Set `REMINDER_TIME` in `server/.env` to a few minutes ahead in `APP_TIMEZONE`. Run `npm run worker --workspace server` in a separate terminal and leave it open. The first log confirms the configured schedule. Wait for the second log, `Daily reminders for YYYY-MM-DD: N new log entries.`, to confirm execution.
+3. In a SQL client connected to the worker's database, run the query below for each test account. Substitute its email and the date printed by the worker. Expect a count of one for the incomplete account and zero for the complete account.
+
+```sql
+SELECT count(*) AS reminders
+FROM daily_reminders r
+JOIN users u ON u.id = r.user_id
+WHERE u.email = 'your-test@example.test'
+  AND r.reading_date = DATE '2026-12-05';
+```
+
+4. To check duplicate protection, stop the worker with Ctrl+C, change the time to a few minutes ahead on the same local date, and restart it. Repeat the query after the job fires. The incomplete account still has one row. Restore the usual time and restart the worker to resume its daily schedule.
+
+### Verify with Docker Compose
+
+1. Start the stack with `docker compose up --build -d --wait`. Register a fresh test account before the run and leave it with zero readings. For a comparison, use a second test account with all four slots filled for the same local date.
+2. Set `REMINDER_TIME` in the root `.env` to a few minutes ahead in `APP_TIMEZONE`. Run `docker compose up -d worker`, then `docker compose logs -f --since=5m worker`. Check that the printed schedule matches the time you set.
+3. After the scheduled minute, look for `Daily reminders for YYYY-MM-DD: N new log entries.` Use the database query below to check a specific test account. Substitute its email and the date printed by the worker. Expect one row in the count for the incomplete account and zero for the complete account.
+
+```sh
+docker compose exec db psql -U sweety -d sweety -c "SELECT count(*) FROM daily_reminders r JOIN users u ON u.id = r.user_id WHERE u.email = 'your-test@example.test' AND r.reading_date = DATE '2026-12-05';"
+```
+
+4. For a duplicate check, schedule a second run on the same local date and repeat the query. The incomplete account's count stays at one. Restore your usual reminder time and run `docker compose up -d worker` again. Reminder delivery in this phase consists of the internal log entry; there is no patient-facing notification channel.
+
 ## Reports API
 
 Compose starts a private Redis report cache. For a directly launched API, set `REDIS_URL` in `server/.env` to enable caching (for example, `redis://localhost:6379`). Set `REPORT_CACHE_TTL_SECONDS` to a value from 1 to 86400; the default is 300 seconds. Run the committed database migrations before starting the updated API.
