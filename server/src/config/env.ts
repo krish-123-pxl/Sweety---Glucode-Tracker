@@ -21,6 +21,13 @@ const environmentSchema = z.object({
       }
     }, 'APP_TIMEZONE must be a supported IANA timezone'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
+  REPORT_CACHE_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(86400)
+    .default(300),
   JWT_SECRET: z
     .string()
     .regex(/^[a-f0-9]{64}$/i, 'JWT_SECRET must be a 32-byte hex string'),

@@ -6,6 +6,7 @@ import { createSession } from './auth/session';
 import type { PrismaClient } from './generated/prisma/client';
 import { createReadingsRouter } from './readings/router';
 import { createReportsRouter } from './reports/router';
+import type { ReportCache } from './reports/cache';
 import type { Environment } from './config/env';
 import { errorHandler } from './middleware/error-handler';
 
@@ -15,6 +16,7 @@ export function createApp(
     'CLIENT_ORIGIN' | 'JWT_SECRET' | 'NODE_ENV' | 'APP_TIMEZONE'
   >,
   database: Pick<PrismaClient, 'user' | 'glucoseReading' | '$transaction'>,
+  reportCache?: ReportCache,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -27,7 +29,11 @@ export function createApp(
   });
 
   const session = createSession(config);
-  app.use('/api/reports', session.authenticate, createReportsRouter(database));
+  app.use(
+    '/api/reports',
+    session.authenticate,
+    createReportsRouter(database, reportCache),
+  );
   app.use('/api/auth', createAuthRouter(config, database, session));
   app.use(
     '/api/readings',
