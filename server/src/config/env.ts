@@ -38,3 +38,16 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
 }
 
 export type Environment = z.infer<typeof environmentSchema>;
+
+export const reminderEnvironment = environmentSchema
+  .pick({
+    DATABASE_URL: true,
+    APP_TIMEZONE: true,
+  })
+  .extend({
+    REMINDER_REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    REMINDER_TIME: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .default('21:00'),
+  });

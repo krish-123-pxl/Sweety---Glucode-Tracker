@@ -27,8 +27,18 @@ model User {
   createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   readings     GlucoseReading[]
+  reminderLogs DailyReminder[]
 
   @@map("users")
+}
+
+model DailyReminder {
+  userId String @map("user_id") @db.Uuid
+  readingDate DateTime @map("reading_date") @db.Date
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, readingDate])
+  @@map("daily_reminders")
 }
 
 model GlucoseReading {
