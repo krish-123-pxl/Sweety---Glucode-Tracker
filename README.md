@@ -244,6 +244,21 @@ Use feature branches from current `main`, Conventional Commits, and manual pull 
 
 ![Sweety registration screen with name, email, and password fields](docs/screenshots/registration.png)
 
+![Patient dashboard after editing a reading](docs/screenshots/patient-dashboard.png)
+
+![Doctor reviewing an assigned patient's monthly report](docs/screenshots/doctor-report.png)
+
+### Screenshot checklist and 2–3 minute demo
+
+Use a development database with fictional data. Before recording, seed the demo accounts, open the registration screen in a fresh browser session, and keep credentials and environment files out of the frame.
+
+| Time      | Screen and action                                                                                        | What to capture                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 0:00–0:30 | Register a fictional patient. Submit once with a missing field, then complete the form.                  | Registration screen and validation toast                                    |
+| 0:30–1:15 | Save a reading of 111 mg/dL, edit it to 123, and check the daily report.                                 | Updated reading history, count, and average                                 |
+| 1:15–2:15 | Sign out and sign in as the demo doctor. Choose Previous month and switch between two assigned patients. | Patient selector, changing average, chart, and hover tooltip                |
+| 2:15–2:40 | Show the worker log after a scheduled run and the corresponding aggregate reminder count.                | Scheduled time, application timezone, and completed run with fictional data |
+
 ## Notes and future improvements
 
 Reading dates are calendar dates in the configured application timezone. A missing reading contributes nothing to the report count or average. The previous-month report always covers the full preceding calendar month, including when the selected date is in January.

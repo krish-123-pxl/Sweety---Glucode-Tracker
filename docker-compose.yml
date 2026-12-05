@@ -1,11 +1,18 @@
 services:
   queue-redis:
     image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
     volumes:
       - reminder-queue:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -14,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: server/Dockerfile
-    command: ["node", "dist/reminders/worker.js"]
+    command: ['node', 'dist/reminders/worker.js']
     restart: unless-stopped
     depends_on:
       server:
@@ -24,13 +31,24 @@ services:
     environment:
       DATABASE_URL: postgresql://sweety:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}@db:5432/sweety
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
-      REMINDER_TIME: "${REMINDER_TIME:-21:00}"
+      REMINDER_TIME: '${REMINDER_TIME:-21:00}'
       REMINDER_REDIS_URL: redis://queue-redis:6379
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    command:
+      [
+        'redis-server',
+        '--save',
+        '',
+        '--appendonly',
+        'no',
+        '--maxmemory',
+        '64mb',
+        '--maxmemory-policy',
+        'allkeys-lru',
+      ]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 10s
       timeout: 3s
       retries: 5
@@ -43,7 +61,8 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sweety", "-d", "sweety"]
+      test:
+        ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'sweety', '-d', 'sweety']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -59,13 +78,19 @@ services:
       NODE_ENV: development
       REDIS_URL: redis://redis:6379
       REPORT_CACHE_TTL_SECONDS: ${REPORT_CACHE_TTL_SECONDS:-300}
-      PORT: "3000"
+      PORT: '3000'
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
       CLIENT_ORIGIN: http://localhost:${WEB_PORT:-8080}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env}
       DATABASE_URL: postgresql://sweety:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}@db:5432/sweety
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -81,9 +106,9 @@ services:
       server:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${WEB_PORT:-8080}:80"
+      - '127.0.0.1:${WEB_PORT:-8080}:80'
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1/']
       interval: 10s
       timeout: 3s
       retries: 6
