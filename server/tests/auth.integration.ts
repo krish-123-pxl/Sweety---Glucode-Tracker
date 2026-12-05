@@ -22,9 +22,15 @@ test('registers with a hash, returns only the profile, and clears the cookie on 
   const registration = await agent
     .post('/api/auth/register')
     .set('Origin', config.CLIENT_ORIGIN)
-    .send({ name: '  Jamie  ', email: `  ${email.toUpperCase()}  `, password })
+    .send({
+      name: '  Jamie  ',
+      email: `  ${email.toUpperCase()}  `,
+      password,
+      role: 'DOCTOR',
+    })
     .expect(201);
   expect(registration.body.data).toEqual({
+    role: 'PATIENT',
     id: expect.any(String),
     name: 'Jamie',
     email,
@@ -84,7 +90,12 @@ test('logs in with a normalized email and keeps invalid credentials indistinguis
     .set('Origin', config.CLIENT_ORIGIN)
     .send({ email: email.toUpperCase(), password })
     .expect(200);
-  expect(login.body.data).toEqual({ id: user.id, name: user.name, email });
+  expect(login.body.data).toEqual({
+    id: user.id,
+    name: user.name,
+    email,
+    role: 'PATIENT',
+  });
   await agent.get('/api/auth/me').expect(200, login.body);
 
   const invalid = await Promise.all(

@@ -59,7 +59,12 @@ export function errorMessage(error: unknown) {
 }
 
 const profileSchema = z.object({
-  data: z.object({ id: z.uuid(), name: z.string(), email: z.email() }),
+  data: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    email: z.email(),
+    role: z.enum(['PATIENT', 'DOCTOR']),
+  }),
 });
 export type UserProfile = z.infer<typeof profileSchema>['data'];
 

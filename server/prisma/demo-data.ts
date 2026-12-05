@@ -35,22 +35,74 @@ export async function seedDemo(
   ];
   const passwordHash = await bcrypt.hash(demoPassword, 12);
   return database.$transaction(async (tx) => {
-    const created = await tx.user.createMany({
-      data: [{ email, name: 'Demo User', passwordHash }],
+    const doctorEmail = email.replace('@', '+doctor@');
+    await tx.user.createMany({
+      data: [
+        {
+          email: doctorEmail,
+          name: 'Demo Doctor',
+          role: 'DOCTOR',
+          passwordHash,
+        },
+      ],
       skipDuplicates: true,
     });
-    const user = await tx.user.findUniqueOrThrow({ where: { email } });
+    const doctor = await tx.user.findUniqueOrThrow({
+      where: { email: doctorEmail },
+    });
     if (
-      !created.count &&
-      !(await bcrypt.compare(demoPassword, user.passwordHash))
+      doctor.role !== 'DOCTOR' ||
+      !(await bcrypt.compare(demoPassword, doctor.passwordHash))
     ) {
-      throw new Error(
-        'The demo email belongs to an existing account with different credentials.',
-      );
+      throw new Error('The demo doctor email belongs to an existing account.');
     }
-    return tx.glucoseReading.createMany({
-      data: samples.map((sample) => ({ ...sample, userId: user.id })),
+    let count = 0;
+    for (const patient of [
+      { email, name: 'Demo User', offset: 0 },
+      { email: email.replace('@', '+asha@'), name: 'Asha Patel', offset: -8 },
+      { email: email.replace('@', '+dev@'), name: 'Dev Shah', offset: 14 },
+      { email: email.replace('@', '+mira@'), name: 'Mira Das', offset: 6 },
+    ]) {
+      const created = await tx.user.createMany({
+        data: [{ email: patient.email, name: patient.name, passwordHash }],
+        skipDuplicates: true,
+      });
+      const user = await tx.user.findUniqueOrThrow({
+        where: { email: patient.email },
+      });
+      if (
+        user.role !== 'PATIENT' ||
+        (!created.count &&
+          !(await bcrypt.compare(demoPassword, user.passwordHash)))
+      ) {
+        throw new Error(
+          'The demo patient email belongs to an existing account with different credentials or role.',
+        );
+      }
+      await tx.doctorPatient.createMany({
+        data: [{ doctorId: doctor.id, patientId: user.id }],
+        skipDuplicates: true,
+      });
+      const added = await tx.glucoseReading.createMany({
+        data: samples.map((sample) => ({
+          ...sample,
+          userId: user.id,
+          glucoseValue: sample.glucoseValue + patient.offset,
+        })),
+        skipDuplicates: true,
+      });
+      count += added.count;
+    }
+    await tx.user.createMany({
+      data: [
+        {
+          email: email.replace('@', '+unassigned@'),
+          name: 'Unassigned Demo Patient',
+          passwordHash,
+        },
+      ],
       skipDuplicates: true,
     });
+    return { count };
   });
 }

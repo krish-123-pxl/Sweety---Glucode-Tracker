@@ -7,7 +7,7 @@ import {
   sendData,
   type UserProfile,
 } from './api';
-import { Dashboard, type Notify } from './Dashboard';
+import { Dashboard, DoctorDashboard, type Notify } from './Dashboard';
 import { login, registration } from './form-validation';
 
 function AuthForm({
@@ -225,7 +225,11 @@ export function App() {
           </button>
         </main>
       ) : user ? (
-        <Dashboard setToast={setToast} key={user.id} onExpired={expired} />
+        user.role === 'DOCTOR' ? (
+          <DoctorDashboard key={user.id} onExpired={expired} />
+        ) : (
+          <Dashboard setToast={setToast} key={user.id} onExpired={expired} />
+        )
       ) : (
         <AuthForm
           setToast={setToast}

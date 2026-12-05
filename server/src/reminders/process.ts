@@ -12,7 +12,7 @@ export async function recordReminders(
     SELECT u.id, ${date}::date
     FROM users u
     LEFT JOIN glucose_readings r ON r.user_id = u.id AND r.reading_date = ${date}::date
-    WHERE u.created_at <= ${scheduledAt.toISOString()}::timestamptz
+    WHERE u.role = 'PATIENT' AND u.created_at <= ${scheduledAt.toISOString()}::timestamptz
     GROUP BY u.id
     HAVING count(r.id) < 4
     ON CONFLICT (user_id, reading_date) DO NOTHING

@@ -4,6 +4,7 @@ import { App } from './App';
 import type { Reading } from './readings';
 
 const profile = {
+  role: 'PATIENT',
   id: 'c31b605c-2e6d-4bf1-bb73-c4ad9de5ff70',
   name: 'Jamie',
   email: 'jamie@example.test',
@@ -173,6 +174,37 @@ test('expired sessions hide private data and return to login', async () => {
   expect(
     await screen.findByText('Your session expired. Please sign in again.'),
   ).toBeVisible();
+  expect(screen.queryByText('Reading history')).toBeNull();
+});
+
+test('doctor dashboard loads the selected patient report and offers read-only controls', async () => {
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => {
+    calls.push(url);
+    if (url.endsWith('/auth/me')) return json({ ...profile, role: 'DOCTOR' });
+    if (url.endsWith('/doctor/patients'))
+      return json([
+        { id: 'one', name: 'Patient One' },
+        { id: 'two', name: 'Patient Two' },
+      ]);
+    return json({
+      startDate: '2024-02-01',
+      endDate: '2024-02-01',
+      count: 0,
+      highest: null,
+      lowest: null,
+      average: null,
+    });
+  });
+  render(<App />);
+  const select = await screen.findByLabelText('Patient');
+  fireEvent.change(select, { target: { value: 'two' } });
+  await waitFor(() =>
+    expect(
+      calls.some((url) => url.includes('/doctor/patients/two/reports/daily?')),
+    ).toBe(true),
+  );
+  expect(screen.queryByText('Add a reading')).toBeNull();
   expect(screen.queryByText('Reading history')).toBeNull();
 });
 

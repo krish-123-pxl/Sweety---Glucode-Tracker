@@ -8,10 +8,11 @@ test('checks the scheduled local day and records incomplete patients once across
   const scheduledAt = new Date('2020-03-01T02:30:00Z');
   const readingDate = new Date('2020-02-29T00:00:00Z');
   const ids: string[] = [];
-  for (const [index, count] of [0, 3, 4, 0].entries()) {
+  for (const [index, count] of [0, 3, 4, 0, 0].entries()) {
     const user = await database.user.create({
       data: {
         name: 'Reminder fixture',
+        role: index === 4 ? 'DOCTOR' : 'PATIENT',
         email: emailFor(String(index)),
         passwordHash: 'unused',
       },
