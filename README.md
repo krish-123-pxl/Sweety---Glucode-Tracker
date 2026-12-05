@@ -23,6 +23,24 @@ client/src/       React UI, API client, and UI tests
 
 ## Local setup
 
+### Run with Docker Compose
+
+With Docker Desktop running in Linux container mode (or Docker Engine with Compose v2), run these commands from the repository root. The first command creates a private root `.env` with a URL-safe database password and a JWT signing key. Run it once per checkout. If that file already exists, add the two variables to it manually using separate 64-character random hex values.
+
+```sh
+node -e "const fs=require('node:fs'),key=()=>require('node:crypto').randomBytes(32).toString('hex');fs.writeFileSync('.env','POSTGRES_PASSWORD='+key()+'\nJWT_SECRET='+key()+'\n',{flag:'wx',mode:0o600})"
+docker compose up --build -d --wait
+docker compose ps
+```
+
+Open <http://localhost:8080>. Nginx serves the dashboard and forwards `/api` to Express. PostgreSQL stores its data in a named volume. The API applies pending migrations on startup. This local HTTP setup uses development-mode session cookies.
+
+To populate the charts with the demo account and readings, run `docker compose exec server npm run db:seed`. To check the API through the frontend proxy, open <http://localhost:8080/api/health>. For startup errors, run `docker compose logs server db`. Stop with `docker compose down`; the named volume retains readings for the next start.
+
+To change the browser port or timezone, set `WEB_PORT` or `APP_TIMEZONE` in the root `.env` and rerun the build/start command. Keep the database password consistent with the initialized volume.
+
+### Run directly with Node.js
+
 Requires Node.js 22.13+ (Node 24 LTS recommended) and npm 11. Install dependencies from the repository root and copy the environment examples if the `.env` files are missing.
 
 ```sh

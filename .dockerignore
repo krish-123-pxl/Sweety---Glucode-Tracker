@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/.env
+**/.env.*
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+.npm-cache
+server/src/generated
+docs
+PRD.md
