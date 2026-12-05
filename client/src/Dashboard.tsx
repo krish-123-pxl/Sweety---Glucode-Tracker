@@ -83,7 +83,6 @@ function ReportPanel({
           Report date
           <input
             type="date"
-            required
             value={date}
             onChange={(e) => {
               if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value))
@@ -232,6 +231,7 @@ export function Dashboard({
           onExpired={onExpired}
         />
         <ReadingForm
+          onInvalidInput={(message) => setToast({ kind: 'error', message })}
           key={editing?.id || revision + ':' + date}
           reading={editing}
           date={date > today() ? today() : date}

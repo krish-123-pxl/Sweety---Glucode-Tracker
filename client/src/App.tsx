@@ -8,6 +8,7 @@ import {
   type UserProfile,
 } from './api';
 import { Dashboard, type Notify } from './Dashboard';
+import { login, registration } from './form-validation';
 
 function AuthForm({
   register,
@@ -24,12 +25,22 @@ function AuthForm({
     event.preventDefault();
     if (pending) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const result = (register ? registration : login).safeParse(fields);
+    if (!result.success) {
+      const issue = result.error.issues[0]!;
+      setToast({ kind: 'error', message: issue.message });
+      const field = event.currentTarget.elements.namedItem(
+        String(issue.path[0]),
+      );
+      if (field instanceof HTMLInputElement) field.focus();
+      return;
+    }
     setPending(true);
     setToast(null);
     try {
       const profile = await requestData<UserProfile>(
         register ? '/auth/register' : '/auth/login',
-        sendData('POST', fields),
+        sendData('POST', result.data),
       );
       onSuccess(profile);
     } catch (e) {
@@ -47,17 +58,12 @@ function AuthForm({
             ? 'Start your personal glucose log.'
             : 'Access your readings and reports.'}
         </p>
-        <form onSubmit={submit}>
+        <form noValidate onSubmit={submit}>
           <fieldset disabled={pending}>
             {register && (
               <label>
                 Name
-                <input
-                  name="name"
-                  autoComplete="name"
-                  required
-                  maxLength={100}
-                />
+                <input name="name" autoComplete="name" aria-required="true" />
               </label>
             )}
             <label>
@@ -66,8 +72,7 @@ function AuthForm({
                 name="email"
                 type="email"
                 autoComplete="email"
-                required
-                maxLength={254}
+                aria-required="true"
               />
             </label>
             <label>
@@ -76,8 +81,7 @@ function AuthForm({
                 name="password"
                 type="password"
                 autoComplete={register ? 'new-password' : 'current-password'}
-                required
-                minLength={register ? 8 : 1}
+                aria-required="true"
               />
             </label>
             {register && <small>Use at least 8 characters.</small>}

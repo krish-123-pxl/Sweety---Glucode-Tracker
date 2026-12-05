@@ -103,7 +103,7 @@ test('registration opens the dashboard, reading changes refresh history, and log
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save reading' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-  expect(screen.getByLabelText('Glucose (mg/dL)')).toHaveValue(111);
+  expect(screen.getByLabelText('Glucose (mg/dL)')).toHaveValue('111');
   fireEvent.change(screen.getByLabelText('Glucose (mg/dL)'), {
     target: { value: '123' },
   });
@@ -187,4 +187,93 @@ test('a failed session check can be retried', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeVisible();
+});
+
+test.each([
+  ['/register', '', '', '', 'Enter your name.'],
+  ['/register', 'Jamie', 'invalid', 'password', 'Enter a valid email address.'],
+  ['/register', 'Jamie', profile.email, 'short', 'Use at least 8 characters'],
+  ['/login', '', profile.email, '', 'Enter your password.'],
+])(
+  'validates %s in the browser: %s %s %s',
+  async (route, name, email, password, message) => {
+    window.location.hash = route!;
+    const fetchMock = vi.fn().mockResolvedValueOnce(json(null, 401));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+    const emailField = await screen.findByLabelText('Email address');
+    if (name)
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: name },
+      });
+    fireEvent.change(emailField, { target: { value: email } });
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: password },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: route === '/register' ? 'Create account' : 'Sign in',
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(message!);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  },
+);
+
+function openReadingForm(save = vi.fn()) {
+  vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
+    if (url.endsWith('/auth/me')) return json(profile);
+    if (url.includes('/reports/')) return json(null);
+    if (options.method === 'POST') return save();
+    return Response.json({ data: [], pagination: { page: 1, totalPages: 0 } });
+  });
+  render(<App />);
+  return save;
+}
+
+test.each([
+  ['', '100', 'Choose a valid reading date.'],
+  ['2024-02-01', '', 'Enter your glucose value.'],
+  ['2024-02-01', 'abc', 'Enter a whole number'],
+  ['2024-02-01', '100.5', 'Enter a whole number'],
+  ['2024-02-01', '39', 'between 40 and 600'],
+  ['2024-02-01', '601', 'between 40 and 600'],
+  ['9999-01-01', '100', 'cannot be in the future'],
+])(
+  'shows a validation toast for date "%s" and glucose "%s"',
+  async (date, glucose, message) => {
+    const save = openReadingForm();
+    fireEvent.change(await screen.findByLabelText('Reading date'), {
+      target: { value: date },
+    });
+    fireEvent.change(screen.getByLabelText('Glucose (mg/dL)'), {
+      target: { value: glucose },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save reading' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message!);
+    expect(save).not.toHaveBeenCalled();
+  },
+);
+
+test('disables save while pending and shows the duplicate-slot toast with the input preserved', async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const save = openReadingForm(vi.fn(() => pending));
+  const glucose = await screen.findByLabelText('Glucose (mg/dL)');
+  fireEvent.change(glucose, { target: { value: '120' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save reading' }));
+  expect(screen.getByRole('button', { name: /Please wait/ })).toBeDisabled();
+  expect(save).toHaveBeenCalledTimes(1);
+  const message = 'You already have a Morning fasting reading for this date.';
+  finish(
+    Response.json(
+      { error: { code: 'DUPLICATE_SLOT', message } },
+      { status: 409 },
+    ),
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.getByRole('button', { name: 'Save reading' })).toBeEnabled();
+  expect(glucose).toHaveValue('120');
 });
