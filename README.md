@@ -165,6 +165,12 @@ Successful reads and writes with a body use the `data` field. Invalid input retu
 
 ## Reports API
 
+Compose starts a private Redis report cache. For a directly launched API, set `REDIS_URL` in `server/.env` to enable caching (for example, `redis://localhost:6379`). Set `REPORT_CACHE_TTL_SECONDS` to a value from 1 to 86400; the default is 300 seconds. Run the committed database migrations before starting the updated API.
+
+Each entry belongs to one user, report period, date range and response format. PostgreSQL changes the user's cache revision whenever a reading is created, edited or deleted, including changes made while Redis is offline. Previous revisions expire automatically. If Redis is unavailable, the API generates reports from PostgreSQL.
+
+To check a running Compose stack, run `docker compose exec redis redis-cli ping` and expect `PONG`. Open the same signed-in report twice, then check `docker compose exec redis redis-cli info stats` for an increase in `keyspace_hits`. Save a reading in that report's date range and reload the report to verify the updated result.
+
 Send an authenticated GET request with a single calendar date, for example `/api/reports/monthly?date=2026-10-15`.
 
 | Path                         | Inclusive range for 15 October 2026 |

@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { createApp } from './app';
 import { parseEnvironment } from './config/env';
 import { createDatabaseClient } from './db/client';
+import { connectReportCache } from './reports/cache';
 
 const result = (() => {
   try {
@@ -15,7 +16,10 @@ const result = (() => {
 })();
 
 const database = createDatabaseClient(result.DATABASE_URL);
-const server = createApp(result, database).listen(result.PORT, () => {
+const cache = result.REDIS_URL
+  ? connectReportCache(result.REDIS_URL, result.REPORT_CACHE_TTL_SECONDS)
+  : undefined;
+const server = createApp(result, database, cache).listen(result.PORT, () => {
   console.info(`Sweety API listening on port ${result.PORT}`);
 });
 
@@ -28,6 +32,7 @@ function shutdown() {
   const timeout = setTimeout(() => process.exit(1), 10_000);
   timeout.unref();
   server.close(() => {
+    cache?.close();
     database.$disconnect().then(
       () => {
         clearTimeout(timeout);

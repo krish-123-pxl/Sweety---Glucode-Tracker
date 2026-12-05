@@ -4,6 +4,14 @@ import { useTestDatabase } from './test-database';
 
 const { database, emailFor, verifyTestDatabase } = useTestDatabase('reports');
 const origin = 'http://localhost:5173';
+const entries = new Map<string, string>();
+const cache = {
+  ready: true,
+  get: jest.fn(async (key: string) => entries.get(key) ?? null),
+  put: jest.fn(async (key: string, value: string) => {
+    entries.set(key, value);
+  }),
+};
 const app = createApp(
   {
     CLIENT_ORIGIN: origin,
@@ -12,15 +20,17 @@ const app = createApp(
     NODE_ENV: 'test',
   },
   database,
+  cache,
 );
 const owner = request.agent(app);
+const other = request.agent(app);
 const base = '/api/reports/';
 
 beforeAll(async () => {
   await verifyTestDatabase();
   for (const [name, agent] of [
     ['owner', owner],
-    ['other', request.agent(app)],
+    ['other', other],
   ] as const) {
     await agent
       .post('/api/auth/register')
@@ -45,6 +55,78 @@ beforeAll(async () => {
         .send({ readingDate, timeSlot, glucoseValue })
         .expect(201);
   }
+});
+
+test('reuses reports, isolates users and invalidates creates, edits and deletes across cache outages', async () => {
+  const reading = {
+    readingDate: '2024-01-17',
+    timeSlot: 'AFTER_DINNER',
+    glucoseValue: 111,
+  };
+  const path = base + 'daily?date=' + reading.readingDate;
+  await owner.get(path).expect(200);
+  cache.put.mockClear();
+  await owner.get(path).expect(200);
+  expect(cache.put).not.toHaveBeenCalled();
+  cache.ready = false;
+  const saved = await owner
+    .post('/api/readings')
+    .set('Origin', origin)
+    .send(reading)
+    .expect(201);
+  cache.ready = true;
+  expect((await owner.get(path)).body.data.highest).toBe(111);
+  expect((await other.get(path)).body.data.count).toBe(0);
+  const target = '/api/readings/' + saved.body.data.id;
+  await owner
+    .put(target)
+    .set('Origin', origin)
+    .send({ ...reading, glucoseValue: 155 })
+    .expect(200);
+  cache.get.mockRejectedValueOnce(new Error('disconnected'));
+  cache.put.mockRejectedValueOnce(new Error('disconnected'));
+  expect((await owner.get(path)).body.data.highest).toBe(155);
+  await owner.delete(target).set('Origin', origin).expect(204);
+  expect((await owner.get(path)).body.data.count).toBe(0);
+});
+
+test('a delayed cache fill cannot overwrite the report for a newer revision', async () => {
+  const date = '2024-01-19';
+  const path = base + 'daily?date=' + date;
+  let release!: () => void;
+  let started!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const resume = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  cache.put.mockImplementationOnce(async (key, value) => {
+    started();
+    await resume;
+    entries.set(key, value);
+  });
+  const pending = owner
+    .get(path)
+    .expect(200)
+    .then((response) => response.body.data.count);
+  try {
+    await paused;
+    await owner
+      .post('/api/readings')
+      .set('Origin', origin)
+      .send({
+        readingDate: date,
+        timeSlot: 'AFTER_LUNCH',
+        glucoseValue: 121,
+      })
+      .expect(201);
+    expect((await owner.get(path)).body.data.count).toBe(1);
+  } finally {
+    release();
+    await pending;
+  }
+  expect((await owner.get(path)).body.data.count).toBe(1);
 });
 
 test('daily statistics use only the signed-in user and list readings in slot order', async () => {
@@ -85,9 +167,18 @@ test.each([
 );
 
 test('monthly chart contains only the owner’s readings in calendar and slot order', async () => {
-  const {body} = await owner.get(base + 'monthly?date=2024-03-17&include=readings').expect(200);
-  expect(body.data.chart.map((r: {readingDate: string; timeSlot: string; glucoseValue: number}) =>
-    [r.readingDate, r.timeSlot, r.glucoseValue])).toEqual([
+  const { body } = await owner
+    .get(base + 'monthly?date=2024-03-17&include=readings')
+    .expect(200);
+  expect(
+    body.data.chart.map(
+      (r: { readingDate: string; timeSlot: string; glucoseValue: number }) => [
+        r.readingDate,
+        r.timeSlot,
+        r.glucoseValue,
+      ],
+    ),
+  ).toEqual([
     ['2024-02-01', 'MORNING_FASTING', 80],
     ['2024-02-15', 'MORNING_FASTING', 100],
     ['2024-02-15', 'AFTER_LUNCH', 100],

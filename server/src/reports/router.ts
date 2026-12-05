@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { calendarDateSchema } from '../calendar-date';
 import { ApiError } from '../errors';
 import type { PrismaClient } from '../generated/prisma/client';
+import type { ReportCache } from './cache';
 
 const querySchema = z.strictObject({ date: calendarDateSchema });
 const monthlyQuery = querySchema.extend({
@@ -37,7 +38,8 @@ function statistics(
 }
 
 export function createReportsRouter(
-  database: Pick<PrismaClient, 'glucoseReading'>,
+  database: Pick<PrismaClient, 'glucoseReading' | 'user'>,
+  cache?: ReportCache,
 ) {
   const router = Router();
   for (const period of periods) {
@@ -75,6 +77,42 @@ export function createReportsRouter(
             lte: new Date(range.endDate + 'T00:00:00Z'),
           },
         };
+        let key: string | undefined;
+        if (cache?.ready) {
+          const owner = await database.user.findUnique({
+            where: { id: res.locals.userId },
+            select: { reportRevision: true },
+          });
+          if (owner) {
+            key = [
+              'sweety',
+              'report',
+              'v1',
+              res.locals.userId,
+              owner.reportRevision,
+              period,
+              range.startDate,
+              range.endDate,
+              includeChart ? 'chart' : 'summary',
+            ].join(':');
+            const hit = await cache.get(key).catch(() => null);
+            if (hit !== null) {
+              try {
+                const body: unknown = JSON.parse(hit);
+                res.json(body);
+                return;
+              } catch {
+                /* Replace an unreadable entry on the next fill. */
+              }
+            }
+          }
+        }
+        async function sendReport(data: object) {
+          const body = { data };
+          if (cache && key)
+            await cache.put(key, JSON.stringify(body)).catch(() => undefined);
+          res.json(body);
+        }
         if (period === 'daily' || includeChart) {
           const readings = await database.glucoseReading.findMany({
             where,
@@ -110,7 +148,7 @@ export function createReportsRouter(
                   glucoseValue,
                 })),
               };
-          res.json({ data: { ...range, ...stats, ...detail } });
+          await sendReport({ ...range, ...stats, ...detail });
           return;
         }
         const totals = await database.glucoseReading.aggregate({
@@ -120,16 +158,14 @@ export function createReportsRouter(
           _sum: { glucoseValue: true },
           _count: true,
         });
-        res.json({
-          data: {
-            ...range,
-            ...statistics(
-              totals._max.glucoseValue,
-              totals._min.glucoseValue,
-              totals._sum.glucoseValue ?? 0,
-              totals._count,
-            ),
-          },
+        await sendReport({
+          ...range,
+          ...statistics(
+            totals._max.glucoseValue,
+            totals._min.glucoseValue,
+            totals._sum.glucoseValue ?? 0,
+            totals._count,
+          ),
         });
       },
     );
